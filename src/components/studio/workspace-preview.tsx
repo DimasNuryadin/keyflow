@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   FileMusic,
   Flame,
@@ -35,6 +42,7 @@ import { cn } from '@/lib/cn';
 import {
   KEYBOARD_RANGE_PRESETS,
   buildPianoKeys,
+  computeSongNoteRange,
   formatTime,
   midiToNoteName,
 } from '@/lib/music';
@@ -54,6 +62,12 @@ type DrawerId = 'theme' | 'library' | 'practice' | 'device' | null;
  * - Permanently visible grand-piano keybed (`shrink-0`) with crimson felt rail
  * - Slide-over frosted-glass Inspector Drawer keeping the stage 100% fullscreen
  */
+const subscribeNarrowScreen = (onChange: () => void) => {
+  const mq = window.matchMedia('(max-width: 1023px)');
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+};
+
 export function WorkspacePreview() {
   const { locale, setLocale, t } = useI18n();
   const { settings, activePreset, activeAccentColor, setThemeId } = useTheme();
@@ -61,12 +75,18 @@ export function WorkspacePreview() {
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
   const videoExport = useVideoExport();
 
-  const [rangeId, setRangeId] = useState<KeyboardRangeId>('61');
+  const [rangeId, setRangeId] = useState<KeyboardRangeId>('auto');
   const [labelMode, setLabelMode] = useState<KeyLabelMode>('cOnly');
   const [showSheetMusic, setShowSheetMusic] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<DrawerId>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  const isNarrowScreen = useSyncExternalStore(
+    subscribeNarrowScreen,
+    () => window.matchMedia('(max-width: 1023px)').matches,
+    () => false,
+  );
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -76,15 +96,29 @@ export function WorkspacePreview() {
     canvasRef.current = canvas;
   }, []);
 
-  const rangePreset = KEYBOARD_RANGE_PRESETS[rangeId];
+  const rangePreset = useMemo(() => {
+    if (rangeId === 'auto') {
+      return computeSongNoteRange(player.song.notes);
+    }
+    const preset = KEYBOARD_RANGE_PRESETS[rangeId];
+    return {
+      startNote: preset.startNote,
+      endNote: preset.endNote,
+      keyCount: preset.endNote - preset.startNote + 1,
+    };
+  }, [player.song.notes, rangeId]);
+
+  // On desktop (>=1024px) ALL keys (including full 88-key) fit 100% edge-to-edge with zero scrolling.
+  // On mobile/narrow tablets keys keep a comfortable touch width and scroll horizontally centered on C4.
   const stageMinWidth = useMemo(() => {
+    if (!isNarrowScreen) return '100%';
     const { whiteKeyCount } = buildPianoKeys(rangePreset.startNote, rangePreset.endNote);
     return whiteKeyCount > 36
       ? `${whiteKeyCount * 30}px`
       : whiteKeyCount > 18
         ? `${whiteKeyCount * 32}px`
         : '100%';
-  }, [rangePreset.endNote, rangePreset.startNote]);
+  }, [isNarrowScreen, rangePreset.endNote, rangePreset.startNote]);
 
   const importMidiFile = player.importMidiFile;
 
@@ -263,9 +297,14 @@ export function WorkspacePreview() {
 
   const sustainVisible = input.sustainActive || player.songSustainActive;
   const isPlaying = player.status === 'playing' || player.status === 'waiting';
+  const displayTime = Math.max(0, player.currentTime);
+  const leadInCountdown =
+    player.status === 'playing' && player.currentTime < 0
+      ? Math.ceil(Math.abs(player.currentTime))
+      : null;
   const progressPct =
     player.song.duration > 0
-      ? Math.min(100, (player.currentTime / player.song.duration) * 100)
+      ? Math.min(100, (displayTime / player.song.duration) * 100)
       : 0;
   const loopStartPct =
     player.song.duration > 0 && player.loopStart !== null
@@ -280,12 +319,13 @@ export function WorkspacePreview() {
     () => ({
       song: player.song,
       currentTime: player.currentTime,
+      currentTimeRef: player.currentTimeRef,
       isPlaying: player.status === 'playing',
       startNote: rangePreset.startNote,
       endNote: rangePreset.endNote,
       mutedTracks: player.mutedTracks,
       mutedHands: player.mutedHands,
-      activeNotes: combinedActiveNotes,
+      userActiveNotes: input.activeNotes,
       sustainActive: sustainVisible,
       themeId: settings.themeId,
       preset: activePreset,
@@ -300,8 +340,9 @@ export function WorkspacePreview() {
     [
       activeAccentColor,
       activePreset,
-      combinedActiveNotes,
+      input.activeNotes,
       player.currentTime,
+      player.currentTimeRef,
       player.mutedHands,
       player.mutedTracks,
       player.song,
@@ -465,7 +506,7 @@ export function WorkspacePreview() {
               min={0}
               max={Math.max(0.1, player.song.duration)}
               step={0.05}
-              value={Math.min(player.currentTime, player.song.duration)}
+              value={Math.min(displayTime, player.song.duration)}
               onChange={(event) => player.seek(Number(event.target.value))}
               aria-label={t.transport.timeline}
               className="kf-slider relative w-full"
@@ -476,7 +517,7 @@ export function WorkspacePreview() {
           </div>
 
           <span className="shrink-0 font-mono text-[11px] text-[#858996] tabular-nums">
-            <span className="text-[#e8e4dc]">{formatTime(player.currentTime)}</span>
+            <span className="text-[#e8e4dc]">{formatTime(displayTime)}</span>
             <span className="mx-1 hidden opacity-45 sm:inline">/</span>
             <span className="hidden sm:inline">{formatTime(player.song.duration)}</span>
           </span>
@@ -680,6 +721,12 @@ export function WorkspacePreview() {
                     </span>
                   </div>
                 </div>
+              ) : leadInCountdown !== null ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/[0.14] bg-[#0b0c10]/70 font-mono text-2xl font-semibold text-[#e8e4dc] backdrop-blur-md">
+                    {leadInCountdown}
+                  </span>
+                </div>
               ) : null
             }
           />
@@ -722,7 +769,9 @@ export function WorkspacePreview() {
 
           <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
           <span className="hidden shrink-0 font-mono text-[10px] tabular-nums sm:inline">
-            {rangeId} keys
+            {rangeId === 'auto'
+              ? `Auto · ${midiToNoteName(rangePreset.startNote)}–${midiToNoteName(rangePreset.endNote)}`
+              : `${rangeId} keys`}
           </span>
           <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
           <button
@@ -753,6 +802,24 @@ export function WorkspacePreview() {
             </kbd>
             <span>Shortcut</span>
           </button>
+          {settings.colorMode === 'handSplit' ? (
+            <div className="hidden items-center gap-2 text-[10px] font-medium md:inline-flex">
+              <span className="inline-flex items-center gap-1 text-[#e8e4dc]">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: settings.leftHandColor }}
+                />
+                <span>{locale === 'id' ? 'Kiri' : 'L'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#e8e4dc]">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: settings.rightHandColor }}
+                />
+                <span>{locale === 'id' ? 'Kanan' : 'R'}</span>
+              </span>
+            </div>
+          ) : null}
           {activeNoteEntries.length > 0 ? (
             <>
               <span className="hidden h-3 w-px bg-white/[0.08] lg:inline-block" />

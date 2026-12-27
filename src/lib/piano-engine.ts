@@ -69,12 +69,16 @@ export const PIANO_VOICE_PRESETS: PianoVoicePreset[] = [
 
 interface ActiveVoice {
   stop: (releaseSeconds?: number) => void;
+  endAt: number;
 }
+
+const MAX_PLAYBACK_VOICES = 36;
+const LIGHT_VOICE_THRESHOLD = 16;
 
 function createHallImpulse(
   context: AudioContext,
-  seconds = 2.1,
-  decay = 2.4,
+  seconds = 2.0,
+  decay = 2.5,
 ): AudioBuffer {
   const sampleRate = context.sampleRate;
   const length = Math.floor(sampleRate * seconds);
@@ -85,15 +89,18 @@ function createHallImpulse(
     for (let i = 0; i < length; i += 1) {
       const progress = i / length;
       const envelope = Math.pow(1 - progress, decay);
-      data[i] = (Math.random() * 2 - 1) * envelope * 0.34;
+      data[i] = (Math.random() * 2 - 1) * envelope * 0.32;
     }
   }
   return impulse;
 }
 
 /**
- * Polyphonic Web Audio piano engine featuring 6 distinct studio voice presets,
- * stereo unison detuning, hammer strike transient, hall reverb, and master limiter.
+ * Polyphonic Web Audio piano engine engineered to stay responsive even on
+ * 40,000+ note Black MIDI files (`rush_e_real.mid`).
+ * - Hardware-scheduled envelopes (zero JS `setTimeout` churn)
+ * - Strict polyphony cap with oldest-voice stealing
+ * - Automatic lightweight synthesis tier when voice count spikes
  */
 export class PianoAudioEngine {
   private context: AudioContext | null = null;
@@ -102,6 +109,7 @@ export class PianoAudioEngine {
   private masterGain: GainNode | null = null;
   private hammerNoise: AudioBuffer | null = null;
   private liveVoices = new Map<number, ActiveVoice>();
+  private playbackVoices: ActiveVoice[] = [];
   private enabled = true;
   private reverbMix = 0.28;
   private voiceId: PianoVoiceId = 'concertGrand';
@@ -145,7 +153,7 @@ export class PianoAudioEngine {
       compressor.connect(master);
       master.connect(ctx.destination);
 
-      const noiseLen = Math.floor(ctx.sampleRate * 0.04);
+      const noiseLen = Math.floor(ctx.sampleRate * 0.035);
       const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
       const channel = noiseBuf.getChannelData(0);
       for (let i = 0; i < noiseLen; i += 1) {
@@ -166,6 +174,19 @@ export class PianoAudioEngine {
     return this.dryGain && this.wetGain
       ? { context: this.context, dryGain: this.dryGain, wetGain: this.wetGain }
       : null;
+  }
+
+  private prunePlaybackVoices(now: number): void {
+    while (
+      this.playbackVoices.length > 0 &&
+      (this.playbackVoices[0]?.endAt ?? 0) <= now
+    ) {
+      this.playbackVoices.shift();
+    }
+    while (this.playbackVoices.length >= MAX_PLAYBACK_VOICES) {
+      const oldest = this.playbackVoices.shift();
+      oldest?.stop(0.035);
+    }
   }
 
   setEnabled(enabled: boolean): void {
@@ -192,63 +213,70 @@ export class PianoAudioEngine {
     }
   }
 
-  private spawnVoice(midiNote: number, velocity: number): ActiveVoice | null {
+  private spawnVoice(
+    midiNote: number,
+    velocity: number,
+    autoDurationSeconds?: number,
+  ): ActiveVoice | null {
     const engine = this.ensureContext();
     if (!engine) return null;
 
     const { context, dryGain, wetGain } = engine;
     const now = context.currentTime;
+    const isDensePlayback =
+      autoDurationSeconds !== undefined &&
+      this.playbackVoices.length >= LIGHT_VOICE_THRESHOLD;
+
     const freq = midiToFrequency(midiNote);
     const vel = Math.max(0.06, Math.min(1, velocity));
     const pitchNorm = Math.max(0, Math.min(1, (midiNote - 21) / 87));
     const voice = this.voiceId;
 
-    // Shape acoustic parameters per piano character
-    let baseDecay = 2.8 - pitchNorm * 1.7;
+    let baseDecay = 2.6 - pitchNorm * 1.6;
     let attackTime = 0.008;
     let cutoffBase = 680 + vel * 6200 + pitchNorm * 1900;
     let cutoffTail = 380 + pitchNorm * 950;
     let unisonDetune = 1.6;
     let osc1Type: OscillatorType = 'triangle';
     let osc2Mult = 2.001;
-    let osc2Level = 0.28 * vel;
+    let osc2Level = 0.26 * vel;
     let osc3Mult = 3.004;
-    let osc3Level = 0.1 * vel;
-    let hammerLevel = 0.11 * vel;
+    let osc3Level = 0.09 * vel;
+    let hammerLevel = 0.1 * vel;
     let tremoloDepth = 0;
 
     if (voice === 'brightGrand') {
-      baseDecay = 2.5 - pitchNorm * 1.45;
+      baseDecay = 2.3 - pitchNorm * 1.35;
       attackTime = 0.004;
-      cutoffBase = 1200 + vel * 8800 + pitchNorm * 2200;
-      cutoffTail = 640 + pitchNorm * 1400;
-      unisonDetune = 2.2;
+      cutoffBase = 1200 + vel * 8200 + pitchNorm * 2200;
+      cutoffTail = 640 + pitchNorm * 1300;
+      unisonDetune = 2.1;
       osc1Type = 'sawtooth';
-      osc2Level = 0.34 * vel;
-      osc3Level = 0.16 * vel;
-      hammerLevel = 0.15 * vel;
+      osc2Level = 0.32 * vel;
+      osc3Level = 0.14 * vel;
+      hammerLevel = 0.13 * vel;
     } else if (voice === 'felt') {
-      baseDecay = 3.3 - pitchNorm * 1.8;
-      attackTime = 0.024;
+      baseDecay = 3.1 - pitchNorm * 1.65;
+      attackTime = 0.022;
       cutoffBase = 420 + vel * 1450 + pitchNorm * 650;
       cutoffTail = 240 + pitchNorm * 380;
       unisonDetune = 0.9;
       osc1Type = 'sine';
       osc2Level = 0.14 * vel;
       osc3Level = 0.03 * vel;
-      hammerLevel = 0.14 * vel;
+      hammerLevel = 0.12 * vel;
     } else if (voice === 'upright') {
-      baseDecay = 2.1 - pitchNorm * 1.2;
+      baseDecay = 2.0 - pitchNorm * 1.15;
       attackTime = 0.011;
       cutoffBase = 620 + vel * 3800 + pitchNorm * 1100;
       cutoffTail = 340 + pitchNorm * 680;
-      unisonDetune = 3.4;
+      unisonDetune = 3.2;
       osc1Type = 'triangle';
-      osc2Level = 0.25 * vel;
-      osc3Level = 0.12 * vel;
-      hammerLevel = 0.12 * vel;
+      osc2Level = 0.24 * vel;
+      osc3Level = 0.1 * vel;
+      hammerLevel = 0.1 * vel;
     } else if (voice === 'rhodes') {
-      baseDecay = 3.4 - pitchNorm * 1.5;
+      baseDecay = 3.1 - pitchNorm * 1.4;
       attackTime = 0.009;
       cutoffBase = 550 + vel * 2600 + pitchNorm * 1200;
       cutoffTail = 420 + pitchNorm * 700;
@@ -259,76 +287,93 @@ export class PianoAudioEngine {
       osc3Mult = 2.0;
       osc3Level = 0.18 * vel;
       hammerLevel = 0.04 * vel;
-      tremoloDepth = 0.22;
+      tremoloDepth = isDensePlayback ? 0 : 0.22;
     } else if (voice === 'celesta') {
-      baseDecay = 2.6 - pitchNorm * 1.1;
+      baseDecay = 2.4 - pitchNorm * 1.0;
       attackTime = 0.003;
       cutoffBase = 4800 + vel * 5500;
       cutoffTail = 2800;
       unisonDetune = 1.1;
       osc1Type = 'sine';
       osc2Mult = 3.0;
-      osc2Level = 0.24 * vel;
+      osc2Level = 0.22 * vel;
       osc3Mult = 5.0;
-      osc3Level = 0.08 * vel;
-      hammerLevel = 0.06 * vel;
+      osc3Level = 0.07 * vel;
+      hammerLevel = 0.05 * vel;
     }
+
+    const totalDuration =
+      autoDurationSeconds !== undefined
+        ? Math.min(baseDecay, Math.max(0.08, autoDurationSeconds + 0.26))
+        : baseDecay;
+    const peakGain =
+      (voice === 'brightGrand' ? vel * 0.22 : vel * 0.4) * (isDensePlayback ? 0.72 : 1);
 
     const env = context.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    const peakGain = voice === 'brightGrand' ? vel * 0.24 : vel * 0.44;
     env.gain.linearRampToValueAtTime(peakGain, now + attackTime);
-    env.gain.exponentialRampToValueAtTime(
-      Math.max(0.0008, peakGain * 0.34),
-      now + baseDecay * 0.35,
-    );
-    env.gain.exponentialRampToValueAtTime(0.0001, now + baseDecay);
+    if (autoDurationSeconds !== undefined) {
+      const holdUntil = now + Math.max(attackTime + 0.02, autoDurationSeconds);
+      const decayTarget = Math.max(0.0008, peakGain * 0.36);
+      env.gain.exponentialRampToValueAtTime(decayTarget, holdUntil);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + totalDuration);
+    } else {
+      env.gain.exponentialRampToValueAtTime(
+        Math.max(0.0008, peakGain * 0.34),
+        now + baseDecay * 0.35,
+      );
+      env.gain.exponentialRampToValueAtTime(0.0001, now + baseDecay);
+    }
 
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(Math.min(14000, cutoffBase), now);
     filter.frequency.exponentialRampToValueAtTime(
       Math.max(220, cutoffTail),
-      now + Math.min(1.25, baseDecay * 0.62),
+      now + Math.min(1.1, totalDuration * 0.65),
     );
 
-    // Subtle stereo unison pair (like dual/triple piano strings)
+    const nodesToStop: AudioScheduledSourceNode[] = [];
+
     const oscA = context.createOscillator();
     oscA.type = osc1Type;
     oscA.frequency.setValueAtTime(freq, now);
     oscA.detune.value = -unisonDetune;
+    oscA.connect(filter);
+    nodesToStop.push(oscA);
 
-    const oscB = context.createOscillator();
-    oscB.type = 'triangle';
-    oscB.frequency.setValueAtTime(freq, now);
-    oscB.detune.value = unisonDetune;
+    if (!isDensePlayback) {
+      const oscB = context.createOscillator();
+      oscB.type = 'triangle';
+      oscB.frequency.setValueAtTime(freq, now);
+      oscB.detune.value = unisonDetune;
+      const oscBGain = context.createGain();
+      oscBGain.gain.value = 0.45;
+      oscB.connect(oscBGain);
+      oscBGain.connect(filter);
+      nodesToStop.push(oscB);
 
-    const oscBGain = context.createGain();
-    oscBGain.gain.value = 0.48;
+      const osc3 = context.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * osc3Mult, now);
+      const osc3Gain = context.createGain();
+      osc3Gain.gain.value = osc3Level;
+      osc3.connect(osc3Gain);
+      osc3Gain.connect(filter);
+      nodesToStop.push(osc3);
+    }
 
     const osc2 = context.createOscillator();
     osc2.type = 'sine';
     osc2.frequency.setValueAtTime(freq * osc2Mult, now);
     const osc2Gain = context.createGain();
     osc2Gain.gain.value = osc2Level;
-
-    const osc3 = context.createOscillator();
-    osc3.type = 'sine';
-    osc3.frequency.setValueAtTime(freq * osc3Mult, now);
-    const osc3Gain = context.createGain();
-    osc3Gain.gain.value = osc3Level;
-
-    oscA.connect(filter);
-    oscB.connect(oscBGain);
-    oscBGain.connect(filter);
     osc2.connect(osc2Gain);
     osc2Gain.connect(filter);
-    osc3.connect(osc3Gain);
-    osc3Gain.connect(filter);
+    nodesToStop.push(osc2);
 
-    let hammerSource: AudioBufferSourceNode | null = null;
-    if (this.hammerNoise && hammerLevel > 0) {
-      hammerSource = context.createBufferSource();
+    if (!isDensePlayback && this.hammerNoise && hammerLevel > 0) {
+      const hammerSource = context.createBufferSource();
       hammerSource.buffer = this.hammerNoise;
       const hammerFilter = context.createBiquadFilter();
       hammerFilter.type = 'bandpass';
@@ -338,15 +383,13 @@ export class PianoAudioEngine {
       hammerSource.connect(hammerFilter);
       hammerFilter.connect(hammerGain);
       hammerGain.connect(env);
-      hammerSource.start(now);
+      nodesToStop.push(hammerSource);
     }
 
-    // Optional gentle tremolo for Electric Rhodes
-    let lfo: OscillatorNode | null = null;
     if (tremoloDepth > 0) {
       const tremGain = context.createGain();
       tremGain.gain.value = 1 - tremoloDepth * 0.5;
-      lfo = context.createOscillator();
+      const lfo = context.createOscillator();
       lfo.frequency.value = 4.6;
       const lfoDepth = context.createGain();
       lfoDepth.gain.value = tremoloDepth * 0.5;
@@ -354,45 +397,40 @@ export class PianoAudioEngine {
       lfoDepth.connect(tremGain.gain);
       filter.connect(tremGain);
       tremGain.connect(env);
-      lfo.start(now);
+      nodesToStop.push(lfo);
     } else {
       filter.connect(env);
     }
 
     env.connect(dryGain);
-    env.connect(wetGain);
+    // Reduce expensive convolution wet send slightly on Black MIDI bursts
+    if (!isDensePlayback || Math.random() < 0.5) {
+      env.connect(wetGain);
+    }
 
-    oscA.start(now);
-    oscB.start(now);
-    osc2.start(now);
-    osc3.start(now);
-
-    const maxEnd = now + baseDecay + 0.05;
-    oscA.stop(maxEnd);
-    oscB.stop(maxEnd);
-    osc2.stop(maxEnd);
-    osc3.stop(maxEnd);
-    lfo?.stop(maxEnd);
+    const maxEnd = now + totalDuration + 0.04;
+    for (const node of nodesToStop) {
+      node.start(now);
+      node.stop(maxEnd);
+    }
 
     let stopped = false;
     return {
-      stop: (releaseSeconds = 0.25) => {
+      endAt: maxEnd,
+      stop: (releaseSeconds = 0.24) => {
         if (stopped) return;
         stopped = true;
         const releaseAt = context.currentTime;
         env.gain.cancelScheduledValues(releaseAt);
         env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), releaseAt);
         env.gain.exponentialRampToValueAtTime(0.0001, releaseAt + releaseSeconds);
-        const endAt = releaseAt + releaseSeconds + 0.04;
-        try {
-          oscA.stop(endAt);
-          oscB.stop(endAt);
-          osc2.stop(endAt);
-          osc3.stop(endAt);
-          lfo?.stop(endAt);
-          hammerSource?.stop(endAt);
-        } catch {
-          // Oscillators already stopped naturally.
+        const endAt = releaseAt + releaseSeconds + 0.03;
+        for (const node of nodesToStop) {
+          try {
+            node.stop(endAt);
+          } catch {
+            // Node already finished naturally.
+          }
         }
       },
     };
@@ -416,13 +454,19 @@ export class PianoAudioEngine {
 
   playNote(midiNote: number, velocity: number, durationSeconds: number): void {
     if (!this.enabled) return;
-    const voice = this.spawnVoice(midiNote, velocity);
-    if (!voice) return;
+    const ctx = this.context;
+    if (ctx) {
+      this.prunePlaybackVoices(ctx.currentTime);
+    }
 
-    const releaseMs = Math.max(45, Math.min(4500, durationSeconds * 1000));
-    window.setTimeout(() => {
-      voice.stop(this.voiceId === 'felt' ? 0.45 : 0.28);
-    }, releaseMs);
+    const voice = this.spawnVoice(
+      midiNote,
+      velocity,
+      Math.max(0.06, Math.min(3.5, durationSeconds)),
+    );
+    if (voice) {
+      this.playbackVoices.push(voice);
+    }
   }
 
   playMetronomeClick(accent: boolean): void {
@@ -450,8 +494,12 @@ export class PianoAudioEngine {
 
   stopAll(): void {
     for (const [note] of this.liveVoices) {
-      this.noteOff(note, 0.08);
+      this.noteOff(note, 0.06);
     }
+    for (const voice of this.playbackVoices) {
+      voice.stop(0.08);
+    }
+    this.playbackVoices.length = 0;
   }
 }
 

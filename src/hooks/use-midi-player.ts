@@ -9,6 +9,7 @@ import {
   type SongAnalytics,
 } from '@/lib/analytics-store';
 import { getDemoSongs } from '@/lib/demo-songs';
+import { findVisibleNoteRange } from '@/lib/midi-index';
 import { parseMidiFile } from '@/lib/midi-parser';
 import {
   PIANO_VOICE_PRESETS,
@@ -24,14 +25,17 @@ import type {
 
 export type TimingJudgment = 'perfect' | 'early' | 'late';
 
+/** Clean anticipation lead-in before notes reach the hit-line (stage starts empty). */
+export const LEAD_IN_SECONDS = 3.0;
+
 const CHORD_GROUP_EPSILON = 0.045;
 const JUDGMENT_WINDOW = 0.24;
 const PERFECT_WINDOW = 0.085;
+const UI_TIME_SYNC_MS = 60;
+const MAX_AUDIO_NOTES_PER_FRAME = 10;
 
-/**
- * Computes whether the sustain pedal (CC64) is active at a given timestamp.
- */
 function isSustainAt(song: MidiSong, time: number): boolean {
+  if (time < 0) return false;
   let active = false;
   for (const event of song.sustainEvents) {
     if (event.time > time) break;
@@ -41,14 +45,17 @@ function isSustainAt(song: MidiSong, time: number): boolean {
 }
 
 /**
- * Drives accurate MIDI file playback with Stage 5 practice tools:
- * Wait Mode, A-B Smart Loop, Auto-Tempo Ramp, Metronome, and timing judgment.
+ * High-performance MIDI player hook designed to handle 45,000+ note Black MIDIs:
+ * - Exposes mutable `currentTimeRef` for zero-re-render 60–120 FPS canvas drawing
+ * - Throttles React `currentTime` UI updates (~16 FPS) so the DOM never lags
+ * - Uses O(log N + K) `prefixMaxEnd` binary search for active notes
+ * - Starts every song with a 3-second empty lead-in gap
  */
 export function useMidiPlayer() {
   const demoSongs = useMemo(() => getDemoSongs(), []);
   const [song, setSong] = useState<MidiSong>(() => demoSongs[0]!);
   const [status, setStatus] = useState<PlaybackStatus>('idle');
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(-LEAD_IN_SECONDS);
   const [playbackRate, setPlaybackRateState] = useState(1);
   const [reverbMix, setReverbMixState] = useState(0.28);
   const [voiceId, setVoiceIdState] = useState<PianoVoiceId>('concertGrand');
@@ -56,7 +63,6 @@ export function useMidiPlayer() {
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
   const [importError, setImportError] = useState<string | null>(null);
 
-  // Stage 5 Practice States
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [loopStart, setLoopStart] = useState<number | null>(null);
   const [loopEnd, setLoopEnd] = useState<number | null>(null);
@@ -76,7 +82,8 @@ export function useMidiPlayer() {
 
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
-  const timeRef = useRef<number>(0);
+  const lastUiSyncRef = useRef<number>(0);
+  const currentTimeRef = useRef<number>(-LEAD_IN_SECONDS);
   const nextNoteIdxRef = useRef<number>(0);
   const lastBeatIndexRef = useRef<number>(-1);
   const songRef = useRef<MidiSong>(song);
@@ -92,50 +99,6 @@ export function useMidiPlayer() {
   const waitingNotesRef = useRef<Set<number>>(new Set());
   const metronomeRef = useRef(false);
   const statusRef = useRef<PlaybackStatus>('idle');
-
-  useEffect(() => {
-    // Load persisted per-measure heatmap stats after mount (SSR-safe).
-    const id = window.setTimeout(() => {
-      setAnalytics(loadSongAnalytics(song.id));
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [song.id]);
-
-  const measureDuration = useMemo(() => {
-    const beatSec = 60 / Math.max(20, song.bpm);
-    return beatSec * Math.max(1, song.timeSignature[0]);
-  }, [song.bpm, song.timeSignature]);
-
-  const recordMeasureOutcome = useCallback((isHit: boolean) => {
-    const activeSong = songRef.current;
-    const beatSec = 60 / Math.max(20, activeSong.bpm);
-    const barSec = beatSec * Math.max(1, activeSong.timeSignature[0]);
-    const measureIndex = Math.max(0, Math.floor(timeRef.current / barSec));
-
-    setAnalytics((prev) => {
-      const prevBar = prev.measures[measureIndex] ?? { hits: 0, misses: 0 };
-      const nextBar = {
-        hits: prevBar.hits + (isHit ? 1 : 0),
-        misses: prevBar.misses + (isHit ? 0 : 1),
-      };
-      const totalHits = prev.totalHits + (isHit ? 1 : 0);
-      const totalMisses = prev.totalMisses + (isHit ? 0 : 1);
-      const totalAttempts = totalHits + totalMisses;
-      const accuracy =
-        totalAttempts > 0 ? Math.round((totalHits / totalAttempts) * 100) : null;
-      const next: SongAnalytics = {
-        measures: { ...prev.measures, [measureIndex]: nextBar },
-        totalHits,
-        totalMisses,
-        bestAccuracy:
-          accuracy === null
-            ? prev.bestAccuracy
-            : Math.max(prev.bestAccuracy ?? 0, accuracy),
-      };
-      saveSongAnalytics(activeSong.id, next);
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
     songRef.current = song;
@@ -174,6 +137,52 @@ export function useMidiPlayer() {
     statusRef.current = status;
   }, [status]);
 
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setAnalytics(loadSongAnalytics(song.id));
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [song.id]);
+
+  const measureDuration = useMemo(() => {
+    const beatSec = 60 / Math.max(20, song.bpm);
+    return beatSec * Math.max(1, song.timeSignature[0]);
+  }, [song.bpm, song.timeSignature]);
+
+  const recordMeasureOutcome = useCallback((isHit: boolean) => {
+    const activeSong = songRef.current;
+    const beatSec = 60 / Math.max(20, activeSong.bpm);
+    const barSec = beatSec * Math.max(1, activeSong.timeSignature[0]);
+    const measureIndex = Math.max(
+      0,
+      Math.floor(Math.max(0, currentTimeRef.current) / barSec),
+    );
+
+    setAnalytics((prev) => {
+      const prevBar = prev.measures[measureIndex] ?? { hits: 0, misses: 0 };
+      const nextBar = {
+        hits: prevBar.hits + (isHit ? 1 : 0),
+        misses: prevBar.misses + (isHit ? 0 : 1),
+      };
+      const totalHits = prev.totalHits + (isHit ? 1 : 0);
+      const totalMisses = prev.totalMisses + (isHit ? 0 : 1);
+      const totalAttempts = totalHits + totalMisses;
+      const accuracy =
+        totalAttempts > 0 ? Math.round((totalHits / totalAttempts) * 100) : null;
+      const next: SongAnalytics = {
+        measures: { ...prev.measures, [measureIndex]: nextBar },
+        totalHits,
+        totalMisses,
+        bestAccuracy:
+          accuracy === null
+            ? prev.bestAccuracy
+            : Math.max(prev.bestAccuracy ?? 0, accuracy),
+      };
+      saveSongAnalytics(activeSong.id, next);
+      return next;
+    });
+  }, []);
+
   const stopLoop = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -182,13 +191,22 @@ export function useMidiPlayer() {
   }, []);
 
   const syncNextNotePointer = useCallback((targetSong: MidiSong, targetTime: number) => {
-    let idx = 0;
-    while (idx < targetSong.notes.length) {
-      const note = targetSong.notes[idx];
-      if (!note || note.startTime >= targetTime) break;
-      idx += 1;
+    if (targetTime <= 0) {
+      nextNoteIdxRef.current = 0;
+      return;
     }
-    nextNoteIdxRef.current = idx;
+    const len = targetSong.notes.length;
+    let lo = 0;
+    let hi = len;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if ((targetSong.notes[mid]?.startTime ?? 0) < targetTime) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    nextNoteIdxRef.current = lo;
   }, []);
 
   const isNotePlayable = useCallback(
@@ -199,29 +217,29 @@ export function useMidiPlayer() {
 
   const runLoop = useCallback(() => {
     const step = (now: number) => {
-      const deltaSeconds = Math.min(0.1, (now - lastFrameRef.current) / 1000);
+      const deltaSeconds = Math.min(0.08, (now - lastFrameRef.current) / 1000);
       lastFrameRef.current = now;
 
       const activeSong = songRef.current;
       const effectiveStart = loopStartRef.current ?? 0;
       const effectiveEnd = loopEndRef.current ?? activeSong.duration;
-      const nextTime = timeRef.current + deltaSeconds * rateRef.current;
+      const nextTime = currentTimeRef.current + deltaSeconds * rateRef.current;
 
-      // Metronome pulse synced to song BPM & time signature
-      const beatSeconds = 60 / Math.max(20, activeSong.bpm);
-      const beatIndex = Math.floor(nextTime / beatSeconds);
-      if (beatIndex !== lastBeatIndexRef.current && nextTime >= 0) {
-        lastBeatIndexRef.current = beatIndex;
-        const beatsPerBar = Math.max(1, activeSong.timeSignature[0]);
-        const beatInBar = (beatIndex % beatsPerBar) + 1;
-        setCurrentBeat(beatInBar);
-        if (metronomeRef.current) {
-          getPianoAudioEngine().playMetronomeClick(beatInBar === 1);
+      if (nextTime >= 0) {
+        const beatSeconds = 60 / Math.max(20, activeSong.bpm);
+        const beatIndex = Math.floor(nextTime / beatSeconds);
+        if (beatIndex !== lastBeatIndexRef.current) {
+          lastBeatIndexRef.current = beatIndex;
+          const beatsPerBar = Math.max(1, activeSong.timeSignature[0]);
+          const beatInBar = (beatIndex % beatsPerBar) + 1;
+          setCurrentBeat(beatInBar);
+          if (metronomeRef.current) {
+            getPianoAudioEngine().playMetronomeClick(beatInBar === 1);
+          }
         }
       }
 
-      // Wait Mode: freeze right on the next unplayed chord/note cluster
-      if (waitModeRef.current) {
+      if (waitModeRef.current && nextTime >= 0) {
         while (nextNoteIdxRef.current < activeSong.notes.length) {
           const candidate = activeSong.notes[nextNoteIdxRef.current];
           if (!candidate) break;
@@ -231,7 +249,6 @@ export function useMidiPlayer() {
           }
           if (candidate.startTime > nextTime) break;
 
-          // Collect all simultaneous playable notes at this arrival time
           const targetTime = candidate.startTime;
           const chordTargets = new Set<number>();
           let scan = nextNoteIdxRef.current;
@@ -246,7 +263,7 @@ export function useMidiPlayer() {
 
           if (chordTargets.size > 0) {
             nextNoteIdxRef.current = scan;
-            timeRef.current = targetTime;
+            currentTimeRef.current = targetTime;
             waitingNotesRef.current = chordTargets;
             setWaitingNotes(new Set(chordTargets));
             setCurrentTime(targetTime);
@@ -258,9 +275,10 @@ export function useMidiPlayer() {
 
           nextNoteIdxRef.current = scan;
         }
-      } else {
-        // Normal playback: trigger audio for notes crossing frame window
+      } else if (nextTime >= 0) {
         const engine = getPianoAudioEngine();
+        const batch: Array<{ note: number; velocity: number; duration: number }> = [];
+
         while (nextNoteIdxRef.current < activeSong.notes.length) {
           const note = activeSong.notes[nextNoteIdxRef.current];
           if (!note || note.startTime > nextTime) break;
@@ -268,21 +286,31 @@ export function useMidiPlayer() {
           nextNoteIdxRef.current += 1;
           if (isNotePlayable(note.trackIndex, note.hand)) {
             const sustainHeld = isSustainAt(activeSong, note.startTime);
-            const effectiveDuration =
-              (note.duration + (sustainHeld ? 0.85 : 0)) /
-              Math.max(0.25, rateRef.current);
-            engine.playNote(note.note, note.velocity, effectiveDuration);
+            batch.push({
+              note: note.note,
+              velocity: note.velocity,
+              duration:
+                (note.duration + (sustainHeld ? 0.65 : 0)) /
+                Math.max(0.25, rateRef.current),
+            });
           }
+        }
+
+        if (batch.length > MAX_AUDIO_NOTES_PER_FRAME) {
+          batch.sort((a, b) => b.velocity - a.velocity);
+          batch.length = MAX_AUDIO_NOTES_PER_FRAME;
+        }
+        for (const item of batch) {
+          engine.playNote(item.note, item.velocity, item.duration);
         }
       }
 
-      // Check A-B Smart Loop wrap + optional Auto-Tempo Ramp
       if (
         loopEnabledRef.current &&
         effectiveEnd > effectiveStart &&
         nextTime >= effectiveEnd
       ) {
-        timeRef.current = effectiveStart;
+        currentTimeRef.current = effectiveStart;
         lastBeatIndexRef.current = -1;
         syncNextNotePointer(activeSong, effectiveStart);
         setLoopPassCount((prev) => prev + 1);
@@ -301,8 +329,8 @@ export function useMidiPlayer() {
         return;
       }
 
-      if (nextTime >= activeSong.duration + 0.4) {
-        timeRef.current = activeSong.duration;
+      if (nextTime >= activeSong.duration + 0.5) {
+        currentTimeRef.current = activeSong.duration;
         setCurrentTime(activeSong.duration);
         setStatus('paused');
         statusRef.current = 'paused';
@@ -310,12 +338,18 @@ export function useMidiPlayer() {
         return;
       }
 
-      timeRef.current = nextTime;
-      setCurrentTime(nextTime);
+      currentTimeRef.current = nextTime;
+
+      if (now - lastUiSyncRef.current >= UI_TIME_SYNC_MS) {
+        lastUiSyncRef.current = now;
+        setCurrentTime(nextTime);
+      }
+
       rafRef.current = requestAnimationFrame(step);
     };
 
     lastFrameRef.current = performance.now();
+    lastUiSyncRef.current = lastFrameRef.current;
     rafRef.current = requestAnimationFrame(step);
   }, [isNotePlayable, syncNextNotePointer]);
 
@@ -327,10 +361,12 @@ export function useMidiPlayer() {
 
   const play = useCallback(() => {
     const activeSong = songRef.current;
-    if (timeRef.current >= activeSong.duration) {
-      timeRef.current = loopEnabledRef.current ? (loopStartRef.current ?? 0) : 0;
-      setCurrentTime(timeRef.current);
-      syncNextNotePointer(activeSong, timeRef.current);
+    if (currentTimeRef.current >= activeSong.duration) {
+      currentTimeRef.current = loopEnabledRef.current
+        ? (loopStartRef.current ?? -LEAD_IN_SECONDS)
+        : -LEAD_IN_SECONDS;
+      setCurrentTime(currentTimeRef.current);
+      syncNextNotePointer(activeSong, currentTimeRef.current);
     }
     waitingNotesRef.current.clear();
     setWaitingNotes(new Set());
@@ -345,8 +381,10 @@ export function useMidiPlayer() {
     stopLoop();
     waitingNotesRef.current.clear();
     setWaitingNotes(new Set());
+    setCurrentTime(currentTimeRef.current);
     setStatus('paused');
     statusRef.current = 'paused';
+    getPianoAudioEngine().stopAll();
   }, [stopLoop]);
 
   const togglePlay = useCallback(() => {
@@ -359,8 +397,10 @@ export function useMidiPlayer() {
 
   const stop = useCallback(() => {
     stopLoop();
-    const startAt = loopEnabledRef.current ? (loopStartRef.current ?? 0) : 0;
-    timeRef.current = startAt;
+    const startAt = loopEnabledRef.current
+      ? (loopStartRef.current ?? -LEAD_IN_SECONDS)
+      : -LEAD_IN_SECONDS;
+    currentTimeRef.current = startAt;
     lastBeatIndexRef.current = -1;
     waitingNotesRef.current.clear();
     setWaitingNotes(new Set());
@@ -374,8 +414,11 @@ export function useMidiPlayer() {
 
   const seek = useCallback(
     (targetTime: number) => {
-      const clamped = Math.max(0, Math.min(songRef.current.duration, targetTime));
-      timeRef.current = clamped;
+      const clamped = Math.max(
+        -LEAD_IN_SECONDS,
+        Math.min(songRef.current.duration, targetTime),
+      );
+      currentTimeRef.current = clamped;
       lastBeatIndexRef.current = -1;
       waitingNotesRef.current.clear();
       setWaitingNotes(new Set());
@@ -385,13 +428,8 @@ export function useMidiPlayer() {
     [syncNextNotePointer],
   );
 
-  /**
-   * Evaluates a user-pressed key (from Web MIDI, QWERTY, or pointer) against
-   * Wait Mode target notes and timing windows.
-   */
   const notifyUserNoteOn = useCallback(
     (note: number) => {
-      // Wait Mode resolution
       if (statusRef.current === 'waiting' && waitingNotesRef.current.size > 0) {
         setAttemptCount((prev) => prev + 1);
         if (waitingNotesRef.current.has(note)) {
@@ -415,15 +453,18 @@ export function useMidiPlayer() {
         return;
       }
 
-      // Live play-along timing judgment during normal playback
-      if (statusRef.current !== 'playing') return;
-      const nowTime = timeRef.current;
-      let bestDelta = Number.POSITIVE_INFINITY;
+      if (statusRef.current !== 'playing' || currentTimeRef.current < 0) return;
+      const nowTime = currentTimeRef.current;
+      const [startIdx, endIdx] = findVisibleNoteRange(
+        songRef.current.notes,
+        nowTime - JUDGMENT_WINDOW,
+        nowTime + JUDGMENT_WINDOW,
+      );
 
-      for (const candidate of songRef.current.notes) {
-        if (candidate.startTime > nowTime + JUDGMENT_WINDOW) break;
-        if (candidate.startTime < nowTime - JUDGMENT_WINDOW) continue;
-        if (candidate.note !== note) continue;
+      let bestDelta = Number.POSITIVE_INFINITY;
+      for (let i = startIdx; i < endIdx; i += 1) {
+        const candidate = songRef.current.notes[i];
+        if (!candidate || candidate.note !== note) continue;
         if (!isNotePlayable(candidate.trackIndex, candidate.hand)) continue;
 
         const delta = nowTime - candidate.startTime;
@@ -450,12 +491,12 @@ export function useMidiPlayer() {
     (nextSong: MidiSong) => {
       stopLoop();
       songRef.current = nextSong;
-      timeRef.current = 0;
+      currentTimeRef.current = -LEAD_IN_SECONDS;
       nextNoteIdxRef.current = 0;
       lastBeatIndexRef.current = -1;
       waitingNotesRef.current.clear();
       setSong(nextSong);
-      setCurrentTime(0);
+      setCurrentTime(-LEAD_IN_SECONDS);
       setStatus('idle');
       statusRef.current = 'idle';
       setMutedTracks(new Set());
@@ -546,7 +587,7 @@ export function useMidiPlayer() {
   }, []);
 
   const setLoopPointA = useCallback(() => {
-    const a = timeRef.current;
+    const a = Math.max(0, currentTimeRef.current);
     setLoopStart(a);
     if (loopEndRef.current !== null && loopEndRef.current <= a) {
       setLoopEnd(null);
@@ -554,7 +595,7 @@ export function useMidiPlayer() {
   }, []);
 
   const setLoopPointB = useCallback(() => {
-    const b = timeRef.current;
+    const b = Math.max(0, currentTimeRef.current);
     const a = loopStartRef.current ?? 0;
     if (b <= a + 0.5) return;
     if (loopStartRef.current === null) {
@@ -616,13 +657,19 @@ export function useMidiPlayer() {
     [measureDuration, seek],
   );
 
+  // O(log N + K) active notes for piano key highlighting & chord detection
   const activeSongNotes = useMemo(() => {
     const map = new Map<number, ActiveNoteState>();
-    if (status !== 'playing' && status !== 'paused' && status !== 'waiting') return map;
+    if (currentTime < 0) return map;
+    if (status !== 'playing' && status !== 'waiting') return map;
 
-    for (const n of song.notes) {
-      if (n.startTime > currentTime) break;
+    const [startIdx, endIdx] = findVisibleNoteRange(song.notes, currentTime, currentTime);
+
+    for (let i = startIdx; i < endIdx; i += 1) {
+      const n = song.notes[i];
+      if (!n) continue;
       if (
+        n.startTime <= currentTime &&
         n.startTime + n.duration >= currentTime &&
         !mutedTracks.has(n.trackIndex) &&
         !mutedHands.has(n.hand)
@@ -641,10 +688,7 @@ export function useMidiPlayer() {
   }, [currentTime, mutedHands, mutedTracks, song.notes, status]);
 
   const songSustainActive = useMemo(
-    () =>
-      status === 'playing' || status === 'paused' || status === 'waiting'
-        ? isSustainAt(song, currentTime)
-        : false,
+    () => (status === 'playing' ? isSustainAt(song, currentTime) : false),
     [currentTime, song, status],
   );
 
@@ -656,6 +700,7 @@ export function useMidiPlayer() {
     song,
     status,
     currentTime,
+    currentTimeRef,
     playbackRate,
     reverbMix,
     voiceId,

@@ -148,20 +148,20 @@ export function InputToolbar({
         <span className="block text-xs font-medium text-[#e8e4dc]">
           {t.input.rangeLabel}
         </span>
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#13151b] p-1">
+        <div className="grid grid-cols-5 gap-1 rounded-lg bg-[#13151b] p-1">
           {KEYBOARD_RANGE_ORDER.map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => onChangeRange(id)}
               className={cn(
-                'rounded-md py-1.5 font-mono text-xs font-medium transition-colors',
+                'rounded-md py-1.5 font-mono text-[11px] font-medium transition-colors',
                 rangeId === id
                   ? 'bg-[#e8e4dc] text-[#09090b]'
                   : 'text-[#858996] hover:text-[#e8e4dc]',
               )}
             >
-              {id}
+              {id === 'auto' ? 'Auto' : id}
             </button>
           ))}
         </div>

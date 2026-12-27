@@ -5,7 +5,7 @@ export type HandAssignment = 'left' | 'right' | 'unknown';
 
 export type InputSource = 'mouse' | 'keyboard' | 'midi';
 
-export type KeyboardRangeId = '25' | '49' | '61' | '88';
+export type KeyboardRangeId = 'auto' | '25' | '49' | '61' | '88';
 
 export type KeyLabelMode = 'cOnly' | 'all' | 'qwerty' | 'off';
 

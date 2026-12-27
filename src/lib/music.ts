@@ -27,14 +27,65 @@ export interface KeyboardRangePreset {
   label: string;
 }
 
-export const KEYBOARD_RANGE_PRESETS: Record<KeyboardRangeId, KeyboardRangePreset> = {
+export const KEYBOARD_RANGE_PRESETS: Record<
+  Exclude<KeyboardRangeId, 'auto'>,
+  KeyboardRangePreset
+> = {
   '25': { id: '25', startNote: 48, endNote: 72, label: '25' }, // C3 - C5
   '49': { id: '49', startNote: 36, endNote: 84, label: '49' }, // C2 - C6
   '61': { id: '61', startNote: 36, endNote: 96, label: '61' }, // C2 - C7
   '88': { id: '88', startNote: 21, endNote: 108, label: '88' }, // A0 - C8
 };
 
-export const KEYBOARD_RANGE_ORDER: KeyboardRangeId[] = ['25', '49', '61', '88'];
+export const KEYBOARD_RANGE_ORDER: KeyboardRangeId[] = ['auto', '25', '49', '61', '88'];
+
+/**
+ * Computes a Synthesia-style Auto-Fit MIDI key range so every note in the song
+ * is visible with balanced padding and white-key outer edges.
+ */
+export function computeSongNoteRange(notes: Array<{ note: number }>): {
+  startNote: number;
+  endNote: number;
+  keyCount: number;
+} {
+  if (notes.length === 0) {
+    return { startNote: 36, endNote: 96, keyCount: 61 };
+  }
+
+  let min = MAX_MIDI_NOTE;
+  let max = MIN_MIDI_NOTE;
+  for (const n of notes) {
+    if (n.note < min) min = n.note;
+    if (n.note > max) max = n.note;
+  }
+
+  // Pad by 2 semitones on each side, clamped to standard 88-key limits.
+  let startNote = Math.max(MIN_MIDI_NOTE, min - 2);
+  let endNote = Math.min(MAX_MIDI_NOTE, max + 2);
+
+  // Ensure at least ~2.5 octaves so sparse songs still look well proportioned.
+  while (
+    endNote - startNote < 30 &&
+    (startNote > MIN_MIDI_NOTE || endNote < MAX_MIDI_NOTE)
+  ) {
+    if (startNote > MIN_MIDI_NOTE) startNote -= 1;
+    if (endNote < MAX_MIDI_NOTE) endNote += 1;
+  }
+
+  // Snap outer boundaries to white keys so the keyboard never clips a half black key.
+  while (isBlackKey(startNote) && startNote > MIN_MIDI_NOTE) {
+    startNote -= 1;
+  }
+  while (isBlackKey(endNote) && endNote < MAX_MIDI_NOTE) {
+    endNote += 1;
+  }
+
+  return {
+    startNote,
+    endNote,
+    keyCount: endNote - startNote + 1,
+  };
+}
 
 export interface PianoKeyDescriptor {
   note: number;

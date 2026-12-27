@@ -1,16 +1,20 @@
-import { buildPianoKeys, isBlackKey, midiToNoteName } from '@/lib/music';
+import { findVisibleNoteRange } from '@/lib/midi-index';
+import { buildPianoKeys, midiToNoteName } from '@/lib/music';
 import type { ActiveNoteState, HandAssignment, MidiSong } from '@/types/midi';
 import type { ColorModeId, VisualThemeId, VisualThemePreset } from '@/types/theme';
 
 export interface VisualizerFrameState {
   song: MidiSong;
   currentTime: number;
+  /** Optional mutable time ref for zero-re-render 60–120 FPS playhead reading. */
+  currentTimeRef?: { current: number };
   isPlaying: boolean;
   startNote: number;
   endNote: number;
   mutedTracks: Set<number>;
   mutedHands: Set<HandAssignment>;
-  activeNotes: Map<number, ActiveNoteState>;
+  /** Live user-pressed notes (MIDI / QWERTY / pointer). */
+  userActiveNotes: Map<number, ActiveNoteState>;
   sustainActive: boolean;
   themeId: VisualThemeId;
   preset: VisualThemePreset;
@@ -80,9 +84,10 @@ interface RgbColor {
   b: number;
 }
 
-const MAX_SPARKS = 900;
-const MAX_SMOKE = 180;
-const MAX_BOLTS = 28;
+const MAX_SPARKS = 520;
+const MAX_SMOKE = 110;
+const MAX_BOLTS = 22;
+const HIGH_DENSITY_THRESHOLD = 48;
 
 function hexToRgb(hex: string): RgbColor {
   const clean = hex.replace('#', '');
@@ -100,32 +105,12 @@ function rgba(rgb: RgbColor, alpha: number): string {
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${Math.max(0, Math.min(1, alpha))})`;
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
 /**
- * High-FPS HiDPI Canvas visualizer engine for Keyflow.
- * Uses additive blending, pre-rendered glow sprites, bounded particle pools,
- * and adaptive FX scaling so dense virtuoso MIDIs stay silky-smooth.
+ * High-FPS HiDPI Canvas visualizer engine engineered for both expressive solo
+ * pieces AND 45,000+ note Black MIDI files (`rush_e_real.mid`).
+ * - O(log N + K) visible window lookup via `prefixMaxEnd` binary search
+ * - Automatic fast-path bar rendering on dense passages
+ * - Smooth `fxPresence` fade-out envelope when playback pauses (no glitch/pop)
  */
 export class KeyflowVisualizerEngine {
   private sparks: SparkParticle[] = [];
@@ -139,6 +124,8 @@ export class KeyflowVisualizerEngine {
   private cachedKeyMap = new Map<number, KeyGeometry>();
   private cachedWhiteCount = 1;
   private elapsed = 0;
+  /** Smooth 0..1 envelope driving hit-line & glow fade-in/fade-out on play/pause. */
+  private fxPresence = 0;
 
   private clearEffects(): void {
     this.sparks.length = 0;
@@ -152,7 +139,7 @@ export class KeyflowVisualizerEngine {
     const cached = this.spriteCache.get(hexColor);
     if (cached) return cached;
 
-    const size = 128;
+    const size = 96;
     const offscreen = document.createElement('canvas');
     offscreen.width = size;
     offscreen.height = size;
@@ -168,15 +155,15 @@ export class KeyflowVisualizerEngine {
         size / 2,
         size / 2,
       );
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      grad.addColorStop(0.18, rgba(rgb, 0.72));
-      grad.addColorStop(0.45, rgba(rgb, 0.28));
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      grad.addColorStop(0.2, rgba(rgb, 0.68));
+      grad.addColorStop(0.48, rgba(rgb, 0.24));
       grad.addColorStop(1, rgba(rgb, 0));
       octx.fillStyle = grad;
       octx.fillRect(0, 0, size, size);
     }
 
-    if (this.spriteCache.size > 24) {
+    if (this.spriteCache.size > 20) {
       this.spriteCache.clear();
     }
     this.spriteCache.set(hexColor, offscreen);
@@ -188,7 +175,7 @@ export class KeyflowVisualizerEngine {
     const cached = this.spriteCache.get(key);
     if (cached) return cached;
 
-    const size = 96;
+    const size = 72;
     const offscreen = document.createElement('canvas');
     offscreen.width = size;
     offscreen.height = size;
@@ -204,8 +191,8 @@ export class KeyflowVisualizerEngine {
         size / 2,
         size / 2,
       );
-      grad.addColorStop(0, rgba(rgb, 0.28));
-      grad.addColorStop(0.5, rgba(rgb, 0.11));
+      grad.addColorStop(0, rgba(rgb, 0.26));
+      grad.addColorStop(0.5, rgba(rgb, 0.09));
       grad.addColorStop(1, rgba(rgb, 0));
       octx.fillStyle = grad;
       octx.fillRect(0, 0, size, size);
@@ -275,18 +262,18 @@ export class KeyflowVisualizerEngine {
     themeId: VisualThemeId,
     scale: number,
   ): void {
-    const count = Math.max(2, Math.round((7 + velocity * 10) * scale));
+    const count = Math.max(1, Math.round((5 + velocity * 7) * scale));
 
     for (let i = 0; i < count; i += 1) {
       if (this.sparks.length >= MAX_SPARKS) this.sparks.shift();
 
-      const spread = themeId === 'electric' ? 210 : themeId === 'frost' ? 95 : 130;
+      const spread = themeId === 'electric' ? 200 : themeId === 'frost' ? 95 : 130;
       const vx = (Math.random() - 0.5) * spread;
       const speedY =
         themeId === 'fire'
-          ? 70 + Math.random() * 170
+          ? 70 + Math.random() * 165
           : themeId === 'electric'
-            ? 80 + Math.random() * 210
+            ? 80 + Math.random() * 200
             : themeId === 'frost'
               ? 35 + Math.random() * 95
               : 45 + Math.random() * 110;
@@ -301,21 +288,21 @@ export class KeyflowVisualizerEngine {
               : 'spark';
 
       this.sparks.push({
-        x: x + (Math.random() - 0.5) * 14,
+        x: x + (Math.random() - 0.5) * 12,
         y: y - Math.random() * 4,
         vx,
-        vy: -speedY * (0.65 + velocity * 0.55),
+        vy: -speedY * (0.65 + velocity * 0.5),
         life: 0,
         maxLife:
           themeId === 'frost' || themeId === 'nebula'
-            ? 0.6 + Math.random() * 0.7
-            : 0.35 + Math.random() * 0.45,
+            ? 0.55 + Math.random() * 0.65
+            : 0.3 + Math.random() * 0.42,
         size:
           kind === 'shard'
-            ? 3 + Math.random() * 3.5
+            ? 2.8 + Math.random() * 3.2
             : kind === 'dust'
-              ? 2 + Math.random() * 3
-              : 1.5 + Math.random() * 2.5,
+              ? 1.8 + Math.random() * 2.6
+              : 1.4 + Math.random() * 2.2,
         rotation: Math.random() * Math.PI * 2,
         vRot: (Math.random() - 0.5) * 7,
         color,
@@ -323,58 +310,56 @@ export class KeyflowVisualizerEngine {
       });
     }
 
-    // Spawn curling smoke / aurora mist
-    if (themeId !== 'electric' || Math.random() < 0.45) {
-      const smokeCount = Math.max(1, Math.round((2 + velocity * 2) * scale));
+    if ((themeId !== 'electric' || Math.random() < 0.35) && scale > 0.25) {
+      const smokeCount = Math.max(1, Math.round((1 + velocity * 1.5) * scale));
       for (let i = 0; i < smokeCount; i += 1) {
         if (this.smoke.length >= MAX_SMOKE) this.smoke.shift();
         this.smoke.push({
-          x: x + (Math.random() - 0.5) * 18,
+          x: x + (Math.random() - 0.5) * 16,
           y: y - 4,
-          vx: (Math.random() - 0.5) * 28,
-          vy: -(34 + Math.random() * 55),
+          vx: (Math.random() - 0.5) * 26,
+          vy: -(34 + Math.random() * 52),
           life: 0,
-          maxLife: 0.75 + Math.random() * 0.75,
-          size: 16 + Math.random() * 18,
-          grow: 24 + Math.random() * 22,
+          maxLife: 0.65 + Math.random() * 0.65,
+          size: 14 + Math.random() * 16,
+          grow: 20 + Math.random() * 18,
           phase: Math.random() * Math.PI * 2,
           color,
         });
       }
     }
 
-    // Electric branching arcs + crisp shockwave jumping upward on note attack
-    if (themeId === 'electric') {
-      if (this.shockwaves.length < 24) {
+    if (themeId === 'electric' && scale > 0.3) {
+      if (this.shockwaves.length < 16) {
         this.shockwaves.push({
           x,
           y,
           radius: 4,
-          maxRadius: 34 + velocity * 36,
+          maxRadius: 30 + velocity * 30,
           life: 0,
-          maxLife: 0.24,
+          maxLife: 0.22,
           color,
         });
       }
-      if (this.bolts.length < MAX_BOLTS && Math.random() < Math.min(1, scale * 1.15)) {
-        const segments = 7;
-        const arcHeight = 64 + velocity * 110;
+      if (this.bolts.length < MAX_BOLTS && Math.random() < scale) {
+        const segments = 6;
+        const arcHeight = 58 + velocity * 92;
         const points: Array<{ x: number; y: number }> = [{ x, y }];
         const branches: Array<Array<{ x: number; y: number }>> = [];
         let cx = x;
         let cy = y;
         for (let s = 1; s <= segments; s += 1) {
-          cx += (Math.random() - 0.5) * 34;
+          cx += (Math.random() - 0.5) * 32;
           cy -= arcHeight / segments;
           points.push({ x: cx, y: cy });
 
-          if (s >= 2 && s <= segments - 2 && Math.random() < 0.48) {
+          if (s >= 2 && s <= segments - 2 && Math.random() < 0.42) {
             const branch: Array<{ x: number; y: number }> = [{ x: cx, y: cy }];
             let bx = cx;
             let by = cy;
             const dir = Math.random() < 0.5 ? -1 : 1;
-            for (let b = 0; b < 3; b += 1) {
-              bx += dir * (8 + Math.random() * 14);
+            for (let b = 0; b < 2; b += 1) {
+              bx += dir * (9 + Math.random() * 14);
               by -= 10 + Math.random() * 14;
               branch.push({ x: bx, y: by });
             }
@@ -385,7 +370,7 @@ export class KeyflowVisualizerEngine {
           points,
           branches,
           life: 0,
-          maxLife: 0.16 + Math.random() * 0.12,
+          maxLife: 0.16 + Math.random() * 0.1,
           color,
         });
       }
@@ -402,16 +387,16 @@ export class KeyflowVisualizerEngine {
       }
 
       if (p.kind === 'ember') {
-        p.vx += Math.sin(this.elapsed * 9 + p.rotation) * 65 * dt;
+        p.vx += Math.sin(this.elapsed * 9 + p.rotation) * 60 * dt;
         p.vy *= 0.985;
       } else if (p.kind === 'spark') {
-        p.vx *= 0.95;
-        p.vy += 120 * dt;
+        p.vx *= 0.94;
+        p.vy += 125 * dt;
       } else if (p.kind === 'shard') {
         p.vx *= 0.98;
         p.vy *= 0.97;
       } else {
-        p.vx += Math.cos(this.elapsed * 3 + p.rotation) * 20 * dt;
+        p.vx += Math.cos(this.elapsed * 3 + p.rotation) * 18 * dt;
       }
 
       p.x += p.vx * dt;
@@ -426,8 +411,8 @@ export class KeyflowVisualizerEngine {
         this.smoke.splice(i, 1);
         continue;
       }
-      const curl = Math.sin(this.elapsed * 2.6 + s.phase + s.y * 0.02);
-      s.x += (s.vx + curl * (themeId === 'nebula' ? 28 : 22)) * dt;
+      const curl = Math.sin(this.elapsed * 2.5 + s.phase + s.y * 0.02);
+      s.x += (s.vx + curl * (themeId === 'nebula' ? 24 : 18)) * dt;
       s.y += s.vy * dt;
       s.size += s.grow * dt;
       s.vy *= 0.99;
@@ -447,8 +432,7 @@ export class KeyflowVisualizerEngine {
       if (sw.life >= sw.maxLife) {
         this.shockwaves.splice(i, 1);
       } else {
-        const progress = sw.life / sw.maxLife;
-        sw.radius = 4 + progress * (sw.maxRadius - 4);
+        sw.radius = 4 + (sw.life / sw.maxLife) * (sw.maxRadius - 4);
       }
     }
   }
@@ -458,13 +442,22 @@ export class KeyflowVisualizerEngine {
     width: number,
     height: number,
     state: VisualizerFrameState,
+    presence: number,
   ): void {
-    const primaryRgb = hexToRgb(state.primaryColor);
-    const secondaryRgb = hexToRgb(state.preset.secondaryColor);
     const baseY = height - 2;
 
+    // Quiet resting hairline always visible so stage edge remains crisp when paused
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, baseY, width, 1.5);
+
+    if (presence <= 0.01) return;
+
+    const primaryRgb = hexToRgb(state.primaryColor);
+    const secondaryRgb = hexToRgb(state.preset.secondaryColor);
+    const intensity = state.fxIntensity * presence;
+
     if (state.themeId === 'clean') {
-      ctx.fillStyle = rgba(primaryRgb, 0.75);
+      ctx.fillStyle = rgba(primaryRgb, 0.8 * presence);
       ctx.fillRect(0, baseY - 1, width, 2);
       return;
     }
@@ -472,17 +465,15 @@ export class KeyflowVisualizerEngine {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Base glow strip
     const grad = ctx.createLinearGradient(0, baseY - 26, 0, height);
     grad.addColorStop(0, rgba(primaryRgb, 0));
-    grad.addColorStop(1, rgba(primaryRgb, 0.32 * state.fxIntensity));
+    grad.addColorStop(1, rgba(primaryRgb, 0.3 * intensity));
     ctx.fillStyle = grad;
     ctx.fillRect(0, baseY - 26, width, 26);
 
-    const segments = Math.max(48, Math.floor(width / 10));
+    const segments = Math.max(40, Math.min(110, Math.floor(width / 12)));
 
     if (state.themeId === 'electric') {
-      // Twin animated high-voltage plasma arcs
       for (let layer = 0; layer < 2; layer += 1) {
         ctx.beginPath();
         for (let i = 0; i <= segments; i += 1) {
@@ -490,23 +481,24 @@ export class KeyflowVisualizerEngine {
           const jitter =
             (Math.sin(i * 1.9 + this.elapsed * 38 + layer * 4) * 2.2 +
               Math.cos(i * 4.3 - this.elapsed * 52) * 1.8) *
-            state.fxIntensity;
+            intensity;
           const y = baseY - 1 + jitter;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle =
-          layer === 0 ? rgba(primaryRgb, 0.9) : 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = layer === 0 ? 3.2 : 1.2;
+          layer === 0
+            ? rgba(primaryRgb, 0.9 * presence)
+            : `rgba(255, 255, 255, ${0.85 * presence})`;
+        ctx.lineWidth = layer === 0 ? 3 : 1.2;
         ctx.stroke();
       }
     } else if (state.themeId === 'fire') {
-      // Taller layered crimson-amber flame ridge inspired by the Rush E reference video
-      const glowH = 48 * state.fxIntensity;
+      const glowH = 44 * intensity;
       const fireBed = ctx.createLinearGradient(0, baseY - glowH, 0, height);
       fireBed.addColorStop(0, rgba(primaryRgb, 0));
-      fireBed.addColorStop(0.55, rgba(primaryRgb, 0.24 * state.fxIntensity));
-      fireBed.addColorStop(1, rgba(secondaryRgb, 0.44 * state.fxIntensity));
+      fireBed.addColorStop(0.55, rgba(primaryRgb, 0.22 * intensity));
+      fireBed.addColorStop(1, rgba(secondaryRgb, 0.42 * intensity));
       ctx.fillStyle = fireBed;
       ctx.fillRect(0, baseY - glowH, width, glowH);
 
@@ -517,34 +509,31 @@ export class KeyflowVisualizerEngine {
           const x = (i / segments) * width;
           const tongue =
             Math.abs(Math.sin(x * 0.032 + this.elapsed * (9 + layer * 4) + layer * 1.9)) *
-              (layer === 0 ? 12 : layer === 1 ? 7 : 3.5) +
+              (layer === 0 ? 11 : layer === 1 ? 6.5 : 3.5) +
             Math.abs(Math.sin(x * 0.095 - this.elapsed * (19 + layer * 5))) *
-              (layer === 0 ? 8 : 4);
-          const y = baseY - tongue * state.fxIntensity;
-          ctx.lineTo(x, y);
+              (layer === 0 ? 7.5 : 3.5);
+          ctx.lineTo(x, baseY - tongue * intensity);
         }
         ctx.lineTo(width, height);
         ctx.closePath();
         ctx.fillStyle =
           layer === 0
-            ? rgba(primaryRgb, 0.44)
+            ? rgba(primaryRgb, 0.42 * presence)
             : layer === 1
-              ? rgba(secondaryRgb, 0.36)
-              : 'rgba(255, 238, 210, 0.58)';
+              ? rgba(secondaryRgb, 0.34 * presence)
+              : `rgba(255, 238, 210, ${0.55 * presence})`;
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(255, 244, 224, 0.85)';
+      ctx.fillStyle = `rgba(255, 244, 224, ${0.85 * presence})`;
       ctx.fillRect(0, baseY - 1.5, width, 2);
     } else if (state.themeId === 'frost') {
-      // Sharp crystalline shimmer edge
       const shimmer = ctx.createLinearGradient(0, 0, width, 0);
-      shimmer.addColorStop(0, rgba(primaryRgb, 0.5));
-      shimmer.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
-      shimmer.addColorStop(1, rgba(secondaryRgb, 0.5));
+      shimmer.addColorStop(0, rgba(primaryRgb, 0.5 * presence));
+      shimmer.addColorStop(0.5, `rgba(255, 255, 255, ${0.95 * presence})`);
+      shimmer.addColorStop(1, rgba(secondaryRgb, 0.5 * presence));
       ctx.fillStyle = shimmer;
       ctx.fillRect(0, baseY - 1.5, width, 2.5);
     } else if (state.themeId === 'nebula') {
-      // Layered cosmic aurora ribbon
       for (let layer = 0; layer < 2; layer += 1) {
         ctx.beginPath();
         for (let i = 0; i <= segments; i += 1) {
@@ -552,14 +541,15 @@ export class KeyflowVisualizerEngine {
           const y =
             baseY -
             3 +
-            Math.sin(x * 0.015 + this.elapsed * 2.8 + layer * 2.4) *
-              3.5 *
-              state.fxIntensity;
+            Math.sin(x * 0.015 + this.elapsed * 2.8 + layer * 2.4) * 3.5 * intensity;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = layer === 0 ? rgba(primaryRgb, 0.85) : rgba(secondaryRgb, 0.75);
-        ctx.lineWidth = layer === 0 ? 3.2 : 1.6;
+        ctx.strokeStyle =
+          layer === 0
+            ? rgba(primaryRgb, 0.85 * presence)
+            : rgba(secondaryRgb, 0.72 * presence);
+        ctx.lineWidth = layer === 0 ? 3 : 1.5;
         ctx.stroke();
       }
     }
@@ -580,108 +570,188 @@ export class KeyflowVisualizerEngine {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
     this.elapsed += safeDt;
 
-    // Immediately clear residual smoke/sparks/bolts on theme change so colors never bleed
     if (this.lastThemeId !== null && this.lastThemeId !== state.themeId) {
       this.clearEffects();
     }
     this.lastThemeId = state.themeId;
 
+    const time = state.currentTimeRef?.current ?? state.currentTime;
     const { keyMap, whiteCount } = this.ensureKeyLayout(
       width,
       state.startNote,
       state.endNote,
     );
 
-    // 1. Deep obsidian studio background
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#030406');
-    bgGrad.addColorStop(0.75, '#050608');
-    bgGrad.addColorStop(1, '#090b0f');
-    ctx.fillStyle = bgGrad;
+    // 1. Deep obsidian background
+    ctx.fillStyle = '#040406';
     ctx.fillRect(0, 0, width, height);
 
-    // 2. Subtle octave separator lines (C keys)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    // 2. Subtle octave separator lines (C keys) + Middle C hand split guide
     ctx.lineWidth = 1;
     for (let note = state.startNote; note <= state.endNote; note += 1) {
       if (note % 12 === 0) {
         const geo = keyMap.get(note);
         if (!geo) continue;
         const x = Math.round(geo.centerX - geo.width * 0.56) + 0.5;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
+        if (state.colorMode === 'handSplit' && note === 60) {
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(232, 228, 220, 0.2)';
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+        }
       }
     }
 
-    // Optional sustain pedal aura
-    if (state.sustainActive && state.themeId !== 'clean') {
+    // 3. O(log N + K) visible window lookup — handles 46,000+ notes effortlessly
+    const windowStart = time;
+    const windowEnd = time + state.lookaheadSeconds;
+    const [rangeStart, rangeEnd] = findVisibleNoteRange(
+      state.song.notes,
+      windowStart,
+      windowEnd,
+    );
+
+    const visibleNotes: Array<{
+      note: number;
+      startTime: number;
+      duration: number;
+      velocity: number;
+      hand: HandAssignment;
+      geo: KeyGeometry;
+      isContact: boolean;
+    }> = [];
+
+    const activeAtContact = new Map<
+      number,
+      { note: number; velocity: number; hand?: HandAssignment }
+    >();
+
+    for (const [note, entry] of state.userActiveNotes) {
+      activeAtContact.set(note, {
+        note,
+        velocity: entry.velocity,
+        hand: entry.hand,
+      });
+    }
+
+    for (let i = rangeStart; i < rangeEnd; i += 1) {
+      const n = state.song.notes[i];
+      if (!n) continue;
+      if (state.mutedTracks.has(n.trackIndex) || state.mutedHands.has(n.hand)) continue;
+
+      const geo = keyMap.get(n.note);
+      if (!geo) continue;
+
+      const isContact =
+        n.startTime <= windowStart && n.startTime + n.duration >= windowStart;
+      if (isContact && state.isPlaying) {
+        activeAtContact.set(n.note, {
+          note: n.note,
+          velocity: n.velocity,
+          hand: n.hand,
+        });
+      }
+
+      visibleNotes.push({
+        note: n.note,
+        startTime: n.startTime,
+        duration: n.duration,
+        velocity: n.velocity,
+        hand: n.hand,
+        geo,
+        isContact,
+      });
+    }
+
+    // 4. Smooth FX presence envelope (fades cleanly to 0 when paused!)
+    const hasLiveFxDemand =
+      (state.isPlaying && time >= -0.25) || state.userActiveNotes.size > 0;
+    const targetPresence = hasLiveFxDemand ? 1 : 0;
+    const lerpSpeed = targetPresence > this.fxPresence ? 9 : 2.8;
+    this.fxPresence +=
+      (targetPresence - this.fxPresence) * Math.min(1, safeDt * lerpSpeed);
+    if (this.fxPresence < 0.005) this.fxPresence = 0;
+
+    const fxEnabled = state.themeId !== 'clean' && state.preset.hasParticles;
+    const activeCount = activeAtContact.size;
+    const isHighDensity = visibleNotes.length > HIGH_DENSITY_THRESHOLD;
+    const densityScale =
+      activeCount > 14 ? 0.25 : activeCount > 8 ? 0.45 : activeCount > 4 ? 0.72 : 1;
+    const fxScale = state.fxIntensity * densityScale;
+
+    // 5. Sustain aura (scales smoothly with fxPresence)
+    if (state.sustainActive && fxEnabled && this.fxPresence > 0.02) {
       const rgb = hexToRgb(state.primaryColor);
       const aura = ctx.createLinearGradient(0, height - 48, 0, height);
       aura.addColorStop(0, rgba(rgb, 0));
-      aura.addColorStop(1, rgba(rgb, 0.22 * state.fxIntensity));
+      aura.addColorStop(1, rgba(rgb, 0.2 * state.fxIntensity * this.fxPresence));
       ctx.fillStyle = aura;
       ctx.fillRect(0, height - 48, width, 48);
     }
 
-    // 3. Adaptive FX density scaling for ultra-dense MIDIs (Rush E / black MIDI protection)
-    const activeCount = state.activeNotes.size;
-    const densityScale =
-      activeCount > 12 ? 0.35 : activeCount > 7 ? 0.55 : activeCount > 4 ? 0.8 : 1;
-    const fxScale = state.fxIntensity * densityScale;
-    const fxEnabled = state.themeId !== 'clean' && state.preset.hasParticles;
-
-    // 4. Emit particles for newly pressed & held active notes
+    // 6. Emit new particles ONLY when actively playing or user pressing a key
     if (fxEnabled) {
-      const currentActiveSet = new Set<number>();
+      if (hasLiveFxDemand) {
+        const currentActiveSet = new Set<number>();
+        let emittedThisFrame = 0;
 
-      for (const [note, active] of state.activeNotes) {
-        currentActiveSet.add(note);
-        const geo = keyMap.get(note);
-        if (!geo) continue;
+        for (const [note, active] of activeAtContact) {
+          currentActiveSet.add(note);
+          const geo = keyMap.get(note);
+          if (!geo) continue;
 
-        const color = this.resolveNoteColor(state, note, active.velocity, active.hand);
-        const isFreshHit = !this.prevActiveNotes.has(note);
+          const color = this.resolveNoteColor(state, note, active.velocity, active.hand);
+          const isFreshHit = !this.prevActiveNotes.has(note);
 
-        if (isFreshHit) {
-          this.spawnImpactBurst(
-            geo.centerX,
-            height - 2,
-            color,
-            active.velocity,
-            state.themeId,
-            fxScale,
-          );
-        } else if (Math.random() < 0.32 * fxScale) {
-          // Continuous trail while holding a key down
-          this.spawnImpactBurst(
-            geo.centerX,
-            height - 2,
-            color,
-            active.velocity * 0.65,
-            state.themeId,
-            fxScale * 0.28,
-          );
+          if (isFreshHit && emittedThisFrame < 12) {
+            this.spawnImpactBurst(
+              geo.centerX,
+              height - 2,
+              color,
+              active.velocity,
+              state.themeId,
+              fxScale,
+            );
+            emittedThisFrame += 1;
+          } else if (emittedThisFrame < 6 && Math.random() < 0.2 * fxScale) {
+            this.spawnImpactBurst(
+              geo.centerX,
+              height - 2,
+              color,
+              active.velocity * 0.6,
+              state.themeId,
+              fxScale * 0.26,
+            );
+            emittedThisFrame += 1;
+          }
         }
+        this.prevActiveNotes = currentActiveSet;
+      } else {
+        this.prevActiveNotes.clear();
       }
 
-      this.prevActiveNotes = currentActiveSet;
       this.updateParticles(safeDt, state.themeId);
     } else {
-      this.sparks.length = 0;
-      this.smoke.length = 0;
-      this.bolts.length = 0;
-      this.prevActiveNotes.clear();
+      this.clearEffects();
     }
 
-    // 5. Render soft smoke/nebula plumes behind falling notes
+    // 7. Render smoke / aurora plumes behind falling notes
     if (fxEnabled && this.smoke.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const s of this.smoke) {
         const lifePct = s.life / s.maxLife;
-        const alpha = Math.sin(lifePct * Math.PI) * 0.6 * state.fxIntensity;
+        const alpha = Math.sin(lifePct * Math.PI) * 0.52 * state.fxIntensity;
         if (alpha <= 0.01) continue;
         const sprite = this.getSmokeSprite(s.color);
         ctx.globalAlpha = Math.min(1, alpha);
@@ -690,150 +760,105 @@ export class KeyflowVisualizerEngine {
       ctx.restore();
     }
 
-    // 6. Render glass-like falling MIDI note bars
-    const windowStart = state.currentTime;
-    const windowEnd = windowStart + state.lookaheadSeconds;
-    const whiteBarQueue: Array<() => void> = [];
-    const blackBarQueue: Array<() => void> = [];
-
-    for (const n of state.song.notes) {
-      if (n.startTime > windowEnd) break;
-      if (n.startTime + n.duration < windowStart) continue;
-      if (state.mutedTracks.has(n.trackIndex) || state.mutedHands.has(n.hand)) continue;
-
-      const geo = keyMap.get(n.note);
-      if (!geo) continue;
-
+    // 8. Render falling MIDI note bars (fast path on dense Black MIDI!)
+    const drawSingleBar = (n: (typeof visibleNotes)[number]) => {
       const bottomY =
         height - ((n.startTime - windowStart) / state.lookaheadSeconds) * height;
       const topY =
         height -
         ((n.startTime + n.duration - windowStart) / state.lookaheadSeconds) * height;
       const clampedBottom = Math.min(height, bottomY);
-      const clampedTop = Math.max(-8, topY);
-      const barH = Math.max(6, clampedBottom - clampedTop);
-      const barW = Math.max(4, geo.width);
-      const barX = geo.centerX - barW / 2;
-      const isContact =
-        n.startTime <= windowStart && n.startTime + n.duration >= windowStart;
+      const clampedTop = Math.max(-6, topY);
+      const barH = Math.max(4, clampedBottom - clampedTop);
+      const barW = Math.max(3, n.geo.width);
+      const barX = n.geo.centerX - barW / 2;
+      const isLit = n.isContact && state.isPlaying;
       const color = this.resolveNoteColor(state, n.note, n.velocity, n.hand);
       const rgb = hexToRgb(color);
-      const radius = Math.min(5, barW * 0.3);
 
-      const drawBar = () => {
-        // Outer glow for active/contact notes
-        if (fxEnabled && isContact) {
-          const glowSprite = this.getGlowSprite(color);
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.55 * state.fxIntensity;
-          ctx.drawImage(
-            glowSprite,
-            geo.centerX - barW * 1.4,
-            height - barW * 1.8,
-            barW * 2.8,
-            barW * 2.8,
-          );
-          ctx.restore();
+      if (isHighDensity) {
+        ctx.fillStyle = isLit ? rgba(rgb, 0.96) : rgba(rgb, n.geo.isBlack ? 0.72 : 0.82);
+        ctx.fillRect(barX, clampedTop, barW, barH);
+        if (barH >= 5) {
+          ctx.fillStyle = isLit ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.22)';
+          ctx.fillRect(barX, clampedBottom - 2, barW, 2);
         }
-
-        // Translucent glossy body
-        const grad = ctx.createLinearGradient(
-          barX,
-          clampedTop,
-          barX + barW,
-          clampedBottom,
-        );
-        if (state.themeId === 'clean') {
-          grad.addColorStop(0, rgba(rgb, isContact ? 0.98 : 0.85));
-          grad.addColorStop(1, rgba(rgb, isContact ? 0.92 : 0.72));
-        } else {
-          grad.addColorStop(0, rgba(rgb, isContact ? 0.95 : 0.72));
-          grad.addColorStop(0.55, rgba(rgb, isContact ? 0.85 : 0.42));
-          grad.addColorStop(1, isContact ? 'rgba(255, 255, 255, 0.9)' : rgba(rgb, 0.82));
-        }
-
-        drawRoundedRect(ctx, barX, clampedTop, barW, barH, radius);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Crisp neon/glass rim
-        ctx.strokeStyle = isContact
-          ? 'rgba(255, 255, 255, 0.9)'
-          : rgba(rgb, state.themeId === 'clean' ? 0.5 : 0.95);
-        ctx.lineWidth = isContact ? 1.4 : 1;
-        ctx.stroke();
-
-        // Subtle inner vertical specular sheen
-        if (state.themeId !== 'clean' && barW >= 8) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-          ctx.fillRect(barX + 1.5, clampedTop + 2, Math.max(1.5, barW * 0.24), barH - 4);
-        }
-
-        // Optional note name inside falling bars
-        if (state.showNoteLabelsOnBars && barH >= 16 && barW >= 14) {
-          ctx.fillStyle = state.themeId === 'clean' ? '#090b0e' : '#ffffff';
-          ctx.font = `600 ${Math.min(10, Math.floor(barW * 0.55))}px ui-monospace, monospace`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          ctx.fillText(midiToNoteName(n.note), geo.centerX, clampedBottom - 3);
-        }
-      };
-
-      if (isBlackKey(n.note)) {
-        blackBarQueue.push(drawBar);
-      } else {
-        whiteBarQueue.push(drawBar);
+        return;
       }
+
+      const grad = ctx.createLinearGradient(barX, clampedTop, barX + barW, clampedBottom);
+      grad.addColorStop(0, rgba(rgb, isLit ? 0.96 : 0.76));
+      grad.addColorStop(0.55, rgba(rgb, isLit ? 0.86 : 0.48));
+      grad.addColorStop(1, isLit ? 'rgba(255, 255, 255, 0.9)' : rgba(rgb, 0.86));
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      const r = Math.min(4.5, barW * 0.28, barH * 0.4);
+      ctx.roundRect(barX, clampedTop, barW, barH, r);
+      ctx.fill();
+
+      ctx.strokeStyle = isLit ? 'rgba(255, 255, 255, 0.9)' : rgba(rgb, 0.92);
+      ctx.lineWidth = isLit ? 1.3 : 0.9;
+      ctx.stroke();
+
+      if (barW >= 8 && state.themeId !== 'clean') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(barX + 1.5, clampedTop + 2, Math.max(1.5, barW * 0.22), barH - 4);
+      }
+
+      if (state.showNoteLabelsOnBars && barH >= 16 && barW >= 14) {
+        ctx.fillStyle = state.themeId === 'clean' ? '#090b0e' : '#ffffff';
+        ctx.font = `600 ${Math.min(10, Math.floor(barW * 0.55))}px ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(midiToNoteName(n.note), n.geo.centerX, clampedBottom - 3);
+      }
+    };
+
+    for (const n of visibleNotes) {
+      if (!n.geo.isBlack) drawSingleBar(n);
+    }
+    for (const n of visibleNotes) {
+      if (n.geo.isBlack) drawSingleBar(n);
     }
 
-    for (const fn of whiteBarQueue) fn();
-    for (const fn of blackBarQueue) fn();
-
-    // 7. Render glowing impact starburst flares & light spill at key contact
-    if (fxEnabled) {
+    // 9. Contact flares & particles (fades cleanly via fxPresence!)
+    if (
+      fxEnabled &&
+      (this.fxPresence > 0.01 || this.sparks.length > 0 || this.bolts.length > 0)
+    ) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      for (const [note, active] of state.activeNotes) {
-        const geo = keyMap.get(note);
-        if (!geo) continue;
+      if (this.fxPresence > 0.01 && activeCount <= 22) {
+        for (const [note, active] of activeAtContact) {
+          const geo = keyMap.get(note);
+          if (!geo) continue;
 
-        const color = this.resolveNoteColor(state, note, active.velocity, active.hand);
-        const sprite = this.getGlowSprite(color);
-        const flareSize =
-          (34 + active.velocity * 48) * (whiteCount > 36 ? 0.85 : 1) * fxScale;
+          const color = this.resolveNoteColor(state, note, active.velocity, active.hand);
+          const sprite = this.getGlowSprite(color);
+          const flareSize =
+            (30 + active.velocity * 40) * (whiteCount > 36 ? 0.85 : 1) * fxScale;
 
-        ctx.globalAlpha = Math.min(
-          1,
-          (0.55 + active.velocity * 0.45) * state.fxIntensity,
-        );
-        ctx.drawImage(
-          sprite,
-          geo.centerX - flareSize / 2,
-          height - flareSize / 2,
-          flareSize,
-          flareSize,
-        );
-
-        // Starburst cross glints
-        const rayLen = flareSize * 0.42;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(geo.centerX - rayLen, height - 2);
-        ctx.lineTo(geo.centerX + rayLen, height - 2);
-        ctx.moveTo(geo.centerX, height - 2 - rayLen * 0.75);
-        ctx.lineTo(geo.centerX, height - 2);
-        ctx.stroke();
+          ctx.globalAlpha = Math.min(
+            1,
+            (0.45 + active.velocity * 0.45) * state.fxIntensity * this.fxPresence,
+          );
+          ctx.drawImage(
+            sprite,
+            geo.centerX - flareSize / 2,
+            height - flareSize / 2,
+            flareSize,
+            flareSize,
+          );
+        }
+        ctx.globalAlpha = 1;
       }
 
-      // Render crackling electric shockwave rings & forked arcs
       for (const sw of this.shockwaves) {
-        const alpha = (1 - sw.life / sw.maxLife) * 0.65 * state.fxIntensity;
-        const rgb = hexToRgb(sw.color);
-        ctx.strokeStyle = rgba(rgb, alpha);
-        ctx.lineWidth = 1.6;
+        const alpha = (1 - sw.life / sw.maxLife) * 0.6 * state.fxIntensity;
+        ctx.strokeStyle = rgba(hexToRgb(sw.color), alpha);
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(sw.x, sw.y, sw.radius, Math.PI, 0, false);
         ctx.stroke();
@@ -847,11 +872,10 @@ export class KeyflowVisualizerEngine {
           if (idx === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         });
-        ctx.strokeStyle = rgba(rgb, alpha * 0.92);
-        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = rgba(rgb, alpha * 0.9);
+        ctx.lineWidth = 2.6;
         ctx.stroke();
-
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.88})`;
         ctx.lineWidth = 1.1;
         ctx.stroke();
 
@@ -861,13 +885,12 @@ export class KeyflowVisualizerEngine {
             if (idx === 0) ctx.moveTo(pt.x, pt.y);
             else ctx.lineTo(pt.x, pt.y);
           });
-          ctx.strokeStyle = rgba(rgb, alpha * 0.75);
-          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = rgba(rgb, alpha * 0.72);
+          ctx.lineWidth = 1.3;
           ctx.stroke();
         }
       }
 
-      // Render sparks / embers / crystal shards / stardust
       for (const p of this.sparks) {
         const lifeRatio = 1 - p.life / p.maxLife;
         const rgb = hexToRgb(p.color);
@@ -907,7 +930,7 @@ export class KeyflowVisualizerEngine {
       ctx.restore();
     }
 
-    // 8. Elemental hit-line right along the top edge of the piano keys
-    this.renderHitLine(ctx, width, height, state);
+    // 10. Elemental hit-line smoothly fading via fxPresence when paused
+    this.renderHitLine(ctx, width, height, state, this.fxPresence);
   }
 }

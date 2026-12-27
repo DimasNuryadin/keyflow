@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { FileMusic, Hand } from 'lucide-react';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
+import { findVisibleNoteRange } from '@/lib/midi-index';
 import {
   computeAutoFingerings,
   midiToStaffPosition,
@@ -61,20 +62,31 @@ export function SheetMusicView({
     () => new Map(),
   );
 
-  const autoFingerings = useMemo(() => computeAutoFingerings(song.notes), [song.notes]);
+  const autoFingerings = useMemo(
+    () =>
+      song.notes.length <= 6000
+        ? computeAutoFingerings(song.notes)
+        : new Map<string, number>(),
+    [song.notes],
+  );
 
   const maxWindowStart = Math.max(0, song.duration - WINDOW_SECONDS * 0.75);
-  const rawWindowStart = currentTime - (WINDOW_SECONDS * PLAYHEAD_OFFSET_PCT) / 100;
+  const rawWindowStart =
+    Math.max(0, currentTime) - (WINDOW_SECONDS * PLAYHEAD_OFFSET_PCT) / 100;
   const windowStart = Math.min(maxWindowStart, rawWindowStart);
   const windowEnd = windowStart + WINDOW_SECONDS;
-  const playheadX = ((currentTime - windowStart) / WINDOW_SECONDS) * VIEW_WIDTH;
+  const playheadX =
+    ((Math.max(0, currentTime) - windowStart) / WINDOW_SECONDS) * VIEW_WIDTH;
 
   const visibleNotes = useMemo(() => {
-    return song.notes.filter((n) => {
-      if (n.startTime > windowEnd) return false;
-      if (n.startTime + n.duration < windowStart) return false;
-      return !mutedTracks.has(n.trackIndex) && !mutedHands.has(n.hand);
-    });
+    const [startIdx, endIdx] = findVisibleNoteRange(song.notes, windowStart, windowEnd);
+    const slice = [];
+    for (let i = startIdx; i < endIdx && slice.length < 100; i += 1) {
+      const n = song.notes[i];
+      if (!n || mutedTracks.has(n.trackIndex) || mutedHands.has(n.hand)) continue;
+      slice.push(n);
+    }
+    return slice;
   }, [mutedHands, mutedTracks, song.notes, windowEnd, windowStart]);
 
   const barLines = useMemo(() => {

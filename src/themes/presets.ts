@@ -67,7 +67,7 @@ export const THEME_ORDER: VisualThemeId[] = [
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   themeId: 'fire',
-  colorMode: 'mono',
+  colorMode: 'handSplit',
   customPrimaryColor: VISUAL_THEME_PRESETS.fire.primaryColor,
   leftHandColor: '#38bdf8',
   rightHandColor: '#f43f5e',
