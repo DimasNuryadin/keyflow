@@ -143,27 +143,26 @@ export function usePianoInput(options: UsePianoInputOptions = {}) {
     [releaseAllKeyboardNotes],
   );
 
-  // Computer keyboard (QWERTY) listener + Space sustain + Arrow octave shift.
+  // Computer keyboard (QWERTY) listener + Shift sustain + Arrow octave shift.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-      if (event.code === 'Space') {
-        event.preventDefault();
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
         if (!event.repeat) {
           setSustain(true);
         }
         return;
       }
 
-      if (event.code === 'ArrowLeft') {
+      if (event.code === 'ArrowLeft' && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) shiftOctave(-1);
         return;
       }
 
-      if (event.code === 'ArrowRight') {
+      if (event.code === 'ArrowRight' && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) shiftOctave(1);
         return;
@@ -180,7 +179,7 @@ export function usePianoInput(options: UsePianoInputOptions = {}) {
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.code === 'Space') {
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
         setSustain(false);
         return;
       }

@@ -26,11 +26,15 @@ interface LearningPanelProps {
 
 type LearningTab = 'theory' | 'heatmap' | 'drill';
 
+const INITIAL_DRILL: PracticeDrill = {
+  id: '0-1 · 3 · 5',
+  label: 'C Major',
+  hint: '1 · 3 · 5',
+  targetPitchClasses: [0, 4, 7],
+};
+
 /**
- * Interactive Music Learning & Practice Analytics panel featuring:
- * 1. Live Chord & Scale Detector + Circle of Fifths
- * 2. Per-Measure Error Heatmap with click-to-seek
- * 3. Quick Chord Drill trainer (MIDI / QWERTY / pointer)
+ * Compact Music Theory, Error Heatmap & Chord Drill panel crafted for the Inspector Drawer.
  */
 export function LearningPanel({
   song,
@@ -42,9 +46,8 @@ export function LearningPanel({
 }: LearningPanelProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<LearningTab>('theory');
-  const [drill, setDrill] = useState<PracticeDrill>(() => createRandomDrill());
+  const [drill, setDrill] = useState<PracticeDrill>(INITIAL_DRILL);
   const [drillStreak, setDrillStreak] = useState(0);
-  const [drillSolved, setDrillSolved] = useState(false);
 
   const detectedChord = useMemo(() => detectChord(activeNotes), [activeNotes]);
   const songKey = useMemo(() => detectSongKey(song.notes), [song.notes]);
@@ -54,17 +57,15 @@ export function LearningPanel({
     [activeNotes],
   );
 
-  // Check if user currently holds every pitch class required by the chord drill.
   const drillMatches = useMemo(() => {
     if (drill.targetPitchClasses.length === 0) return false;
     return drill.targetPitchClasses.every((pc) => activePitchClasses.has(pc));
   }, [activePitchClasses, drill.targetPitchClasses]);
 
   const handleNextDrill = () => {
-    if (drillMatches || drillSolved) {
+    if (drillMatches) {
       setDrillStreak((prev) => prev + 1);
     }
-    setDrillSolved(false);
     setDrill((prev) => createRandomDrill(prev.id));
   };
 
@@ -73,7 +74,7 @@ export function LearningPanel({
     Math.ceil(song.duration / Math.max(0.25, measureDuration)),
   );
   const measureIndices = useMemo(
-    () => Array.from({ length: Math.min(64, totalMeasures) }, (_, i) => i),
+    () => Array.from({ length: Math.min(48, totalMeasures) }, (_, i) => i),
     [totalMeasures],
   );
 
@@ -96,84 +97,63 @@ export function LearningPanel({
   ];
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-[#11141a] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-        <div>
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-            {t.learning.title}
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">{t.learning.subtitle}</p>
-        </div>
-
-        <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0d1015] p-0.5">
-          {tabs.map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-zinc-100 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200',
-                )}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="space-y-4 border-t border-white/[0.065] pt-4">
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
+        {tabs.map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cn(
+                'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors',
+                active
+                  ? 'bg-[#e8e4dc] text-[#09090b]'
+                  : 'text-[#858996] hover:text-[#e8e4dc]',
+              )}
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tab 1: Live Chord & Scale Detector + Circle of Fifths */}
+      {/* Tab 1: Live Chord & Key + Circle of Fifths */}
       {tab === 'theory' ? (
-        <div className="mt-4 grid gap-4 md:grid-cols-[1fr_240px]">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {/* Live Chord Readout */}
-            <div className="flex flex-col justify-between rounded-lg border border-white/[0.07] bg-[#0d1015] p-4">
-              <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-                {t.learning.liveChordLabel}
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-[#13151b] p-3">
+              <span className="block text-[11px] text-[#858996]">
+                {t.learning.liveChordLabel.toLowerCase()}
               </span>
-              <div className="mt-2">
-                <p className="font-mono text-3xl font-semibold tracking-tight text-zinc-100">
-                  {detectedChord ? detectedChord.symbol : '—'}
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {detectedChord
-                    ? `${detectedChord.quality} · ${detectedChord.noteNames.join(' - ')}`
-                    : t.learning.chordHint}
-                </p>
-              </div>
+              <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-[#e8e4dc]">
+                {detectedChord ? detectedChord.symbol : '—'}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-[#858996]">
+                {detectedChord
+                  ? detectedChord.noteNames.join(' · ')
+                  : t.learning.tabTheory}
+              </p>
             </div>
 
-            {/* Detected Key Signature */}
-            <div className="flex flex-col justify-between rounded-lg border border-white/[0.07] bg-[#0d1015] p-4">
-              <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-                {t.learning.songKeyLabel}
+            <div className="rounded-lg bg-[#13151b] p-3">
+              <span className="block text-[11px] text-[#858996]">
+                {t.learning.songKeyLabel.toLowerCase()}
               </span>
-              <div className="mt-2">
-                <p className="font-mono text-2xl font-semibold tracking-tight text-zinc-100">
-                  {songKey.label}
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {activeNotes.length > 0
-                    ? `${t.learning.activeNotesLabel}: ${Array.from(activePitchClasses)
-                        .map(pitchClassToName)
-                        .join(' · ')}`
-                    : t.learning.keyHint}
-                </p>
-              </div>
+              <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-[#e8e4dc]">
+                {songKey.label}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-[#858996]">
+                {activeNotes.length > 0
+                  ? Array.from(activePitchClasses).map(pitchClassToName).join(' · ')
+                  : '—'}
+              </p>
             </div>
           </div>
 
-          {/* Interactive Circle of Fifths SVG */}
-          <div className="flex flex-col items-center justify-center rounded-lg border border-white/[0.07] bg-[#0d1015] p-3">
-            <span className="mb-1 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
-              {t.learning.circleLabel}
-            </span>
+          <div className="flex flex-col items-center rounded-lg bg-[#13151b] p-3">
             <svg
               viewBox="0 0 220 220"
               className="h-44 w-44"
@@ -222,13 +202,13 @@ export function LearningPanel({
                           ? 'var(--kf-accent)'
                           : isSongKeyMajor
                             ? 'rgba(16, 185, 129, 0.28)'
-                            : 'rgba(255, 255, 255, 0.03)'
+                            : 'rgba(255, 255, 255, 0.04)'
                       }
                       stroke={
                         isSongKeyMajor
                           ? 'rgba(52, 211, 153, 0.7)'
                           : isChordRoot
-                            ? '#ffffff'
+                            ? '#e8e4dc'
                             : 'rgba(255, 255, 255, 0.08)'
                       }
                       strokeWidth="1"
@@ -240,7 +220,7 @@ export function LearningPanel({
                       fontSize="9.5"
                       fontFamily="ui-monospace, monospace"
                       fontWeight={isChordRoot || isSongKeyMajor ? '700' : '500'}
-                      fill={isChordRoot ? '#090b0e' : '#e4e4e7'}
+                      fill={isChordRoot ? '#09090b' : '#e8e4dc'}
                     >
                       {item.major}
                     </text>
@@ -252,7 +232,7 @@ export function LearningPanel({
                       fontSize="7.5"
                       fontFamily="ui-monospace, monospace"
                       fontWeight={isSongKeyMinor ? '700' : '400'}
-                      fill={isSongKeyMinor ? '#34d399' : '#71717a'}
+                      fill={isSongKeyMinor ? '#34d399' : '#858996'}
                     >
                       {item.minor}
                     </text>
@@ -267,7 +247,7 @@ export function LearningPanel({
                 fontSize="12"
                 fontFamily="ui-monospace, monospace"
                 fontWeight="600"
-                fill="#e4e4e7"
+                fill="#e8e4dc"
               >
                 {detectedChord ? detectedChord.symbol : songKey.tonicName}
               </text>
@@ -278,38 +258,23 @@ export function LearningPanel({
 
       {/* Tab 2: Per-Measure Error Heatmap */}
       {tab === 'heatmap' ? (
-        <div className="mt-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-zinc-400">
-              <span>
-                {t.learning.totalHits}:{' '}
-                <strong className="text-zinc-100">{analytics.totalHits}</strong>
-              </span>
-              <span>
-                {t.learning.totalMisses}:{' '}
-                <strong className="text-zinc-100">{analytics.totalMisses}</strong>
-              </span>
-              {analytics.bestAccuracy !== null ? (
-                <span>
-                  {t.learning.bestAccuracy}:{' '}
-                  <strong className="text-emerald-300">{analytics.bestAccuracy}%</strong>
-                </span>
-              ) : null}
-            </div>
-
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#858996]">
+            <span className="font-mono text-[11px] tabular-nums">
+              {analytics.totalHits}✓ · {analytics.totalMisses}×
+              {analytics.bestAccuracy !== null ? ` · ${analytics.bestAccuracy}%` : ''}
+            </span>
             <button
               type="button"
               onClick={onResetAnalytics}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0d1015] px-2.5 py-1 text-xs text-zinc-400 transition-colors hover:border-rose-500/30 hover:text-rose-300"
+              className="inline-flex items-center gap-1 text-[11px] text-[#858996] hover:text-rose-300"
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.learning.clearHeatmap}</span>
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
+              <span>Reset</span>
             </button>
           </div>
 
-          <p className="text-xs text-zinc-400">{t.learning.heatmapHint}</p>
-
-          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10 md:grid-cols-12">
+          <div className="grid grid-cols-6 gap-1.5">
             {measureIndices.map((idx) => {
               const stat = analytics.measures[idx];
               const total = stat ? stat.hits + stat.misses : 0;
@@ -318,12 +283,12 @@ export function LearningPanel({
 
               const colorClass =
                 acc === null
-                  ? 'border-white/[0.05] bg-[#0d1015] text-zinc-600'
+                  ? 'bg-[#13151b] text-[#858996]/60'
                   : acc >= 85
-                    ? 'border-emerald-500/35 bg-emerald-500/20 text-emerald-200'
+                    ? 'bg-emerald-500/20 text-emerald-200'
                     : acc >= 55
-                      ? 'border-amber-500/35 bg-amber-500/20 text-amber-200'
-                      : 'border-rose-500/40 bg-rose-500/25 text-rose-200';
+                      ? 'bg-amber-500/20 text-amber-200'
+                      : 'bg-rose-500/25 text-rose-200';
 
               return (
                 <button
@@ -336,7 +301,7 @@ export function LearningPanel({
                       : `Bar ${idx + 1}: ${acc}% (${stat?.hits ?? 0}✓ / ${stat?.misses ?? 0}×)`
                   }
                   className={cn(
-                    'flex h-10 flex-col items-center justify-center rounded-md border font-mono text-[10px] transition-transform hover:scale-105',
+                    'flex h-9 flex-col items-center justify-center rounded-md font-mono text-[10px] transition-transform hover:scale-105',
                     colorClass,
                   )}
                 >
@@ -346,39 +311,44 @@ export function LearningPanel({
               );
             })}
           </div>
+          <p className="text-[11px] text-[#858996]">{t.learning.heatmapHint}</p>
         </div>
       ) : null}
 
-      {/* Tab 3: Interactive Chord Drill */}
+      {/* Tab 3: Chord Drill */}
       {tab === 'drill' ? (
-        <div className="mt-4 flex flex-col gap-4 rounded-lg border border-white/[0.07] bg-[#0d1015] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-              {t.learning.drillPromptLabel}
+        <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[11px] text-[#858996]">
+                {t.learning.drillPromptLabel.toLowerCase()}
+              </span>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[#e8e4dc]">
+                {drill.label}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#858996]">
+                {drill.hint} ·{' '}
+                {drill.targetPitchClasses.map(pitchClassToName).join(' - ')}
+              </p>
+            </div>
+            <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[11px] text-[#e8e4dc]">
+              {drillStreak}
             </span>
-            <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-zinc-100">
-              {drill.label}
-            </p>
-            <p className="mt-1 font-mono text-xs text-zinc-400">
-              {drill.hint} · {drill.targetPitchClasses.map(pitchClassToName).join(' - ')}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {drillMatches || drillSolved ? (
-              <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs font-medium text-emerald-200">
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {drillMatches ? (
+              <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-200">
                 {t.learning.drillCorrect}
               </span>
-            ) : null}
-
-            <span className="rounded-md border border-white/[0.08] bg-[#11141a] px-2.5 py-1.5 font-mono text-xs text-zinc-300">
-              {t.learning.streakLabel}: {drillStreak}
-            </span>
+            ) : (
+              <span className="text-[11px] text-[#858996]">{t.learning.chordHint}</span>
+            )}
 
             <button
               type="button"
               onClick={handleNextDrill}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-white active:scale-[0.98]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 py-1.5 text-xs font-medium text-[#09090b] transition-transform hover:bg-white active:scale-95"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.learning.nextDrill}</span>
@@ -386,6 +356,6 @@ export function LearningPanel({
           </div>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

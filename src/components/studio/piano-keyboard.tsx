@@ -24,9 +24,9 @@ interface PianoKeyboardProps {
 }
 
 /**
- * Interactive, responsive piano keyboard (25 / 49 / 61 / 88 keys).
- * Supports pointer glissando (press & drag across keys), realistic shading,
- * elemental light spill, and configurable key labels.
+ * Full-bleed concert-grade interactive piano keyboard (25 / 49 / 61 / 88 keys).
+ * Features a classic crimson felt rail, beveled ivory & ebony shading,
+ * elemental contact light spill, and pointer glissando.
  */
 export function PianoKeyboard({
   startNote,
@@ -74,7 +74,6 @@ export function PianoKeyboard({
     event.preventDefault();
     event.stopPropagation();
 
-    // Estimate subtle velocity from vertical press position on the key.
     const rect = event.currentTarget.getBoundingClientRect();
     const relativeY = (event.clientY - rect.top) / Math.max(1, rect.height);
     const velocity = Math.max(0.45, Math.min(1, 0.45 + relativeY * 0.55));
@@ -110,11 +109,11 @@ export function PianoKeyboard({
     return null;
   };
 
-  const blackKeyWidthPct = (0.62 / Math.max(1, whiteKeyCount)) * 100;
+  const blackKeyWidthPct = (0.6 / Math.max(1, whiteKeyCount)) * 100;
 
   return (
     <div
-      className="relative w-full overflow-x-auto pb-1 select-none"
+      className="relative w-full shrink-0 bg-[#09090b] select-none"
       onPointerUp={(event) => {
         const prevNote = pointerNotesRef.current.get(event.pointerId);
         if (prevNote !== undefined) {
@@ -130,11 +129,14 @@ export function PianoKeyboard({
         }
       }}
     >
+      {/* Classic grand-piano crimson felt rail beneath the fallboard */}
       <div
-        className="relative flex h-32 w-full sm:h-40"
-        style={{ minWidth: whiteKeyCount > 36 ? '920px' : '100%' }}
-      >
-        {/* White Keys */}
+        className="h-[3px] w-full bg-gradient-to-b from-[#3d0a12] via-[#7f1d28] to-[#26060b] shadow-inner"
+        aria-hidden="true"
+      />
+
+      <div className="relative flex h-[132px] w-full sm:h-[148px] lg:h-[164px]">
+        {/* White Ivory Keys */}
         {whiteKeys.map((key) => {
           const active = activeNotes.get(key.note);
           const isTarget = Boolean(targetNotes?.has(key.note));
@@ -153,27 +155,32 @@ export function PianoKeyboard({
               onPointerUp={handlePointerUpOrCancel}
               onPointerCancel={handlePointerUpOrCancel}
               className={cn(
-                'relative flex flex-1 touch-none flex-col items-center justify-end rounded-b-[4px] border-x border-b border-zinc-950/70 pb-1.5 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
+                'relative flex flex-1 touch-none flex-col items-center justify-end rounded-b-[4px] border-r border-b border-black/80 pb-2 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
-                  ? 'translate-y-[2px] bg-gradient-to-b from-white to-zinc-200'
+                  ? 'translate-y-[2.5px] bg-gradient-to-b from-[#e4e1db] via-[#f4f1ec] to-[#d8d3c9]'
                   : isTarget
-                    ? 'bg-gradient-to-b from-emerald-200 to-emerald-400/90'
-                    : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:from-white hover:to-zinc-200',
+                    ? 'bg-gradient-to-b from-emerald-200 to-emerald-400'
+                    : 'bg-gradient-to-b from-[#d8d4cc] via-[#f0ede6] to-[#dedad0] hover:from-[#e6e2da] hover:to-[#e9e5dc]',
               )}
               style={
                 active && color
                   ? {
                       boxShadow: hasGlow
-                        ? `inset 0 14px 28px -6px ${color}, 0 0 14px -2px ${color}88`
-                        : `inset 0 12px 18px -6px ${color}`,
+                        ? `inset 0 22px 34px -8px ${color}, inset 0 -4px 8px rgba(0,0,0,0.18), 0 0 18px -2px ${color}99`
+                        : `inset 0 16px 20px -8px ${color}`,
                     }
-                  : undefined
+                  : {
+                      boxShadow:
+                        'inset 0 6px 10px -6px rgba(0,0,0,0.45), inset 0 -5px 0 rgba(130,124,114,0.32)',
+                    }
               }
             >
               {active && color ? (
                 <span
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-                  style={{ backgroundColor: color }}
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[4px]"
+                  style={{
+                    background: `linear-gradient(to bottom, #ffffff, ${color})`,
+                  }}
                   aria-hidden="true"
                 />
               ) : null}
@@ -186,7 +193,7 @@ export function PianoKeyboard({
                     active
                       ? 'text-zinc-950'
                       : labelMode === 'qwerty'
-                        ? 'rounded bg-zinc-900/10 px-1 py-0.5 text-zinc-700'
+                        ? 'rounded bg-black/10 px-1 py-0.5 text-zinc-800'
                         : isMiddleC
                           ? 'font-semibold text-zinc-900'
                           : 'text-zinc-500',
@@ -199,7 +206,7 @@ export function PianoKeyboard({
           );
         })}
 
-        {/* Black Keys */}
+        {/* Black Ebony Keys */}
         {blackKeys.map((key) => {
           const active = activeNotes.get(key.note);
           const isTarget = Boolean(targetNotes?.has(key.note));
@@ -219,12 +226,12 @@ export function PianoKeyboard({
               onPointerUp={handlePointerUpOrCancel}
               onPointerCancel={handlePointerUpOrCancel}
               className={cn(
-                'absolute top-0 z-10 flex h-[61%] -translate-x-1/2 touch-none flex-col items-center justify-end rounded-b-[4px] border border-zinc-950 pb-1.5 shadow-lg transition-[transform,box-shadow,background] duration-75 focus:outline-none',
+                'absolute top-0 z-10 flex h-[62%] -translate-x-1/2 touch-none flex-col items-center justify-end rounded-b-[4px] border-x border-b border-black pb-2 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
-                  ? 'translate-y-[2px] bg-gradient-to-b from-zinc-700 to-zinc-900'
+                  ? 'translate-y-[2.5px] bg-gradient-to-b from-[#23262d] via-[#13151a] to-[#08090b]'
                   : isTarget
                     ? 'border-emerald-300 bg-gradient-to-b from-emerald-500 to-emerald-700'
-                    : 'bg-gradient-to-b from-zinc-800 via-zinc-900 to-black hover:from-zinc-700 hover:to-zinc-950',
+                    : 'bg-gradient-to-b from-[#2c2f36] via-[#14161a] to-[#050608] hover:from-[#363a42]',
               )}
               style={{
                 left: `${leftPct}%`,
@@ -232,9 +239,9 @@ export function PianoKeyboard({
                 boxShadow:
                   active && color
                     ? hasGlow
-                      ? `inset 0 6px 16px ${color}dd, 0 0 14px ${color}aa`
-                      : `inset 0 6px 12px ${color}`
-                    : '0 4px 8px rgba(0, 0, 0, 0.65)',
+                      ? `inset 0 8px 18px ${color}ee, inset 0 1px 0 rgba(255,255,255,0.45), 0 0 16px ${color}bb`
+                      : `inset 0 8px 14px ${color}`
+                    : 'inset 0 -7px 0 rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 10px rgba(0, 0, 0, 0.78)',
               }}
             >
               {qwertyLabel ? (

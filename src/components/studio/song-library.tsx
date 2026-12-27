@@ -20,7 +20,8 @@ interface SongLibraryProps {
 }
 
 /**
- * Song picker, drag-and-drop `.mid` importer, and track/hand isolation panel.
+ * Clean single-column MIDI importer, song picker, and track/hand isolation panel
+ * crafted for the Keyflow Inspector Drawer.
  */
 export function SongLibrary({
   demoSongs,
@@ -45,111 +46,105 @@ export function SongLibrary({
   };
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-[#11141a] p-4 sm:p-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        {/* Built-in Demo Songs */}
-        <div className="flex-1 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-              {t.library.title}
-            </h2>
-            <span className="font-mono text-[11px] text-zinc-500">
-              {activeSong.bpm} BPM · {activeSong.timeSignature.join('/')} ·{' '}
-              {activeSong.notes.length} {t.library.notesLabel}
-            </span>
-          </div>
+    <div className="space-y-5">
+      {/* Drag & Drop MIDI Importer */}
+      <div>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            handleFiles(event.dataTransfer.files);
+          }}
+          className={cn(
+            'flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center transition-colors',
+            dragging
+              ? 'border-[#e8e4dc]/60 bg-white/[0.06]'
+              : 'border-white/[0.14] bg-[#13151b] hover:border-white/[0.28] hover:bg-white/[0.04]',
+          )}
+        >
+          <Upload className="h-5 w-5 text-[#858996]" aria-hidden="true" />
+          <span className="mt-2.5 text-xs font-medium text-[#e8e4dc]">
+            {t.library.importTitle}
+          </span>
+          <span className="mt-0.5 text-[11px] text-[#858996]">
+            {t.library.importHint}
+          </span>
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".mid,.midi,audio/midi"
+          className="hidden"
+          onChange={(event) => {
+            handleFiles(event.target.files);
+            event.target.value = '';
+          }}
+        />
+        {importError ? <p className="mt-2 text-xs text-rose-400">{importError}</p> : null}
+      </div>
 
-          <div className="grid gap-2 sm:grid-cols-3">
-            {demoSongs.map((demo) => {
-              const selected = activeSong.id === demo.id;
-              return (
-                <button
-                  key={demo.id}
-                  type="button"
-                  onClick={() => onSelectDemo(demo.id)}
-                  className={cn(
-                    'flex flex-col items-start rounded-lg border p-3 text-left transition-all active:scale-[0.98]',
-                    selected
-                      ? 'border-white/[0.22] bg-[#181c24]'
-                      : 'border-white/[0.06] bg-[#0d1015] hover:border-white/[0.14] hover:bg-[#141820]',
-                  )}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <Music2
-                      className={cn(
-                        'h-3.5 w-3.5',
-                        selected ? 'text-zinc-100' : 'text-zinc-500',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="font-mono text-[10px] text-zinc-500">
-                      {formatTime(demo.duration)}
-                    </span>
-                  </div>
-                  <span className="mt-2 truncate text-xs font-medium text-zinc-100">
-                    {demo.title}
-                  </span>
-                  <span className="mt-0.5 font-mono text-[10px] text-zinc-500">
+      {/* Active Song Metadata */}
+      <div className="rounded-lg bg-[#13151b] p-3">
+        <p className="truncate text-xs font-medium text-[#e8e4dc]">{activeSong.title}</p>
+        <p className="mt-1 font-mono text-[11px] text-[#858996] tabular-nums">
+          {activeSong.bpm} BPM · {activeSong.timeSignature.join('/')} ·{' '}
+          {activeSong.notes.length} {t.library.notesLabel} ·{' '}
+          {formatTime(activeSong.duration)}
+        </p>
+      </div>
+
+      {/* Built-in Demo Songs */}
+      <div className="space-y-1.5 border-t border-white/[0.065] pt-4">
+        <span className="mb-2 block text-xs font-medium text-[#e8e4dc]">
+          {t.library.title}
+        </span>
+        {demoSongs.map((demo) => {
+          const selected = activeSong.id === demo.id;
+          return (
+            <button
+              key={demo.id}
+              type="button"
+              onClick={() => onSelectDemo(demo.id)}
+              className={cn(
+                'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-all active:scale-[0.99]',
+                selected
+                  ? 'bg-white/[0.1] text-[#e8e4dc] ring-1 ring-white/[0.18]'
+                  : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.06]',
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Music2
+                  className="h-3.5 w-3.5 shrink-0 text-[#858996]"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <span className="block truncate text-xs font-medium">{demo.title}</span>
+                  <span className="block font-mono text-[10px] text-[#858996]">
                     {demo.bpm} BPM · {demo.notes.length} {t.library.notesLabel}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Drag & Drop MIDI Importer */}
-        <div className="w-full lg:w-64">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              handleFiles(event.dataTransfer.files);
-            }}
-            className={cn(
-              'flex h-full min-h-[104px] w-full flex-col items-center justify-center rounded-lg border border-dashed px-4 py-3 text-center transition-colors',
-              dragging
-                ? 'border-white/[0.4] bg-[#181c24]'
-                : 'border-white/[0.12] bg-[#0d1015] hover:border-white/[0.24] hover:bg-[#141820]',
-            )}
-          >
-            <Upload className="h-4 w-4 text-zinc-400" aria-hidden="true" />
-            <span className="mt-2 text-xs font-medium text-zinc-200">
-              {t.library.importTitle}
-            </span>
-            <span className="mt-0.5 font-mono text-[10px] text-zinc-500">
-              {t.library.importHint}
-            </span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".mid,.midi,audio/midi"
-            className="hidden"
-            onChange={(event) => {
-              handleFiles(event.target.files);
-              event.target.value = '';
-            }}
-          />
-          {importError ? (
-            <p className="mt-1.5 text-[11px] text-rose-400">{importError}</p>
-          ) : null}
-        </div>
+                </div>
+              </div>
+              <span className="shrink-0 font-mono text-[10px] text-[#858996] tabular-nums">
+                {formatTime(demo.duration)}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Hand & Track Isolation */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-            {t.library.handsLabel}
-          </span>
+      <div className="space-y-3 border-t border-white/[0.065] pt-4">
+        <span className="block text-xs font-medium text-[#e8e4dc]">
+          {t.library.handsLabel}
+        </span>
+        <div className="grid grid-cols-2 gap-2">
           {(['left', 'right'] as const).map((hand) => {
             const muted = mutedHands.has(hand);
             return (
@@ -158,10 +153,10 @@ export function SongLibrary({
                 type="button"
                 onClick={() => onToggleHandMute(hand)}
                 className={cn(
-                  'rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+                  'rounded-lg px-3 py-2 text-xs font-medium transition-colors',
                   muted
-                    ? 'border-rose-500/30 bg-rose-500/10 text-rose-300 line-through'
-                    : 'border-white/[0.08] bg-[#0d1015] text-zinc-200 hover:border-white/[0.16]',
+                    ? 'bg-rose-500/12 text-rose-300 line-through'
+                    : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.06]',
                 )}
               >
                 {hand === 'left' ? t.studio.handLeftLabel : t.studio.handRightLabel}
@@ -170,10 +165,10 @@ export function SongLibrary({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-            {t.library.tracksLabel}
-          </span>
+        <span className="block pt-1 text-xs font-medium text-[#e8e4dc]">
+          {t.library.tracksLabel}
+        </span>
+        <div className="flex flex-wrap gap-1.5">
           {activeSong.tracks.map((track) => {
             const muted = mutedTracks.has(track.index);
             return (
@@ -182,10 +177,10 @@ export function SongLibrary({
                 type="button"
                 onClick={() => onToggleTrackMute(track.index)}
                 className={cn(
-                  'rounded-md border px-2 py-0.5 font-mono text-[10px] transition-colors',
+                  'rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors',
                   muted
-                    ? 'border-white/[0.05] bg-[#0a0c10] text-zinc-600 line-through'
-                    : 'border-white/[0.08] bg-[#181c24] text-zinc-300 hover:border-white/[0.16]',
+                    ? 'bg-white/[0.03] text-[#858996]/50 line-through'
+                    : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.06]',
                 )}
               >
                 {track.name} ({track.noteCount})
@@ -194,6 +189,6 @@ export function SongLibrary({
           })}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

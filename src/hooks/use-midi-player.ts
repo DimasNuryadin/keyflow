@@ -10,7 +10,11 @@ import {
 } from '@/lib/analytics-store';
 import { getDemoSongs } from '@/lib/demo-songs';
 import { parseMidiFile } from '@/lib/midi-parser';
-import { getPianoAudioEngine } from '@/lib/piano-engine';
+import {
+  PIANO_VOICE_PRESETS,
+  getPianoAudioEngine,
+  type PianoVoiceId,
+} from '@/lib/piano-engine';
 import type {
   ActiveNoteState,
   HandAssignment,
@@ -46,7 +50,8 @@ export function useMidiPlayer() {
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [currentTime, setCurrentTime] = useState(0);
   const [playbackRate, setPlaybackRateState] = useState(1);
-  const [reverbMix, setReverbMixState] = useState(0.24);
+  const [reverbMix, setReverbMixState] = useState(0.28);
+  const [voiceId, setVoiceIdState] = useState<PianoVoiceId>('concertGrand');
   const [mutedTracks, setMutedTracks] = useState<Set<number>>(() => new Set());
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
   const [importError, setImportError] = useState<string | null>(null);
@@ -529,6 +534,17 @@ export function useMidiPlayer() {
     getPianoAudioEngine().setReverbMix(clamped);
   }, []);
 
+  const setVoiceId = useCallback((nextVoice: PianoVoiceId) => {
+    setVoiceIdState(nextVoice);
+    const engine = getPianoAudioEngine();
+    engine.setVoice(nextVoice);
+    const preset = PIANO_VOICE_PRESETS.find((item) => item.id === nextVoice);
+    if (preset) {
+      setReverbMixState(preset.defaultReverb);
+      engine.setReverbMix(preset.defaultReverb);
+    }
+  }, []);
+
   const setLoopPointA = useCallback(() => {
     const a = timeRef.current;
     setLoopStart(a);
@@ -642,6 +658,7 @@ export function useMidiPlayer() {
     currentTime,
     playbackRate,
     reverbMix,
+    voiceId,
     mutedTracks,
     mutedHands,
     importError,
@@ -675,6 +692,7 @@ export function useMidiPlayer() {
     toggleHandMute,
     setPlaybackRate,
     setReverbMix,
+    setVoiceId,
     setLoopPointA,
     setLoopPointB,
     clearLoop,

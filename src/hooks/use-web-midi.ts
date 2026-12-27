@@ -47,7 +47,7 @@ export function useWebMidi({
     () =>
       typeof navigator !== 'undefined' &&
       typeof navigator.requestMIDIAccess === 'function',
-    () => true,
+    () => false,
   );
   const [status, setStatus] = useState<MidiConnectionStatus>('idle');
   const [devices, setDevices] = useState<MidiDeviceInfo[]>([]);

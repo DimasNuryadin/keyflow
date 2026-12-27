@@ -52,6 +52,17 @@ interface SmokeParticle {
 
 interface LightningBolt {
   points: Array<{ x: number; y: number }>;
+  branches: Array<Array<{ x: number; y: number }>>;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface Shockwave {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
   life: number;
   maxLife: number;
   color: string;
@@ -120,12 +131,22 @@ export class KeyflowVisualizerEngine {
   private sparks: SparkParticle[] = [];
   private smoke: SmokeParticle[] = [];
   private bolts: LightningBolt[] = [];
+  private shockwaves: Shockwave[] = [];
   private prevActiveNotes = new Set<number>();
+  private lastThemeId: VisualThemeId | null = null;
   private spriteCache = new Map<string, HTMLCanvasElement>();
   private cachedLayoutKey = '';
   private cachedKeyMap = new Map<number, KeyGeometry>();
   private cachedWhiteCount = 1;
   private elapsed = 0;
+
+  private clearEffects(): void {
+    this.sparks.length = 0;
+    this.smoke.length = 0;
+    this.bolts.length = 0;
+    this.shockwaves.length = 0;
+    this.prevActiveNotes.clear();
+  }
 
   private getGlowSprite(hexColor: string): HTMLCanvasElement {
     const cached = this.spriteCache.get(hexColor);
@@ -322,28 +343,52 @@ export class KeyflowVisualizerEngine {
       }
     }
 
-    // Electric branching arcs jumping upward on note attack
-    if (
-      themeId === 'electric' &&
-      this.bolts.length < MAX_BOLTS &&
-      Math.random() < scale
-    ) {
-      const segments = 6;
-      const arcHeight = 45 + velocity * 85;
-      const points: Array<{ x: number; y: number }> = [{ x, y }];
-      let cx = x;
-      let cy = y;
-      for (let s = 1; s <= segments; s += 1) {
-        cx += (Math.random() - 0.5) * 32;
-        cy -= arcHeight / segments;
-        points.push({ x: cx, y: cy });
+    // Electric branching arcs + crisp shockwave jumping upward on note attack
+    if (themeId === 'electric') {
+      if (this.shockwaves.length < 24) {
+        this.shockwaves.push({
+          x,
+          y,
+          radius: 4,
+          maxRadius: 34 + velocity * 36,
+          life: 0,
+          maxLife: 0.24,
+          color,
+        });
       }
-      this.bolts.push({
-        points,
-        life: 0,
-        maxLife: 0.14 + Math.random() * 0.1,
-        color,
-      });
+      if (this.bolts.length < MAX_BOLTS && Math.random() < Math.min(1, scale * 1.15)) {
+        const segments = 7;
+        const arcHeight = 64 + velocity * 110;
+        const points: Array<{ x: number; y: number }> = [{ x, y }];
+        const branches: Array<Array<{ x: number; y: number }>> = [];
+        let cx = x;
+        let cy = y;
+        for (let s = 1; s <= segments; s += 1) {
+          cx += (Math.random() - 0.5) * 34;
+          cy -= arcHeight / segments;
+          points.push({ x: cx, y: cy });
+
+          if (s >= 2 && s <= segments - 2 && Math.random() < 0.48) {
+            const branch: Array<{ x: number; y: number }> = [{ x: cx, y: cy }];
+            let bx = cx;
+            let by = cy;
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            for (let b = 0; b < 3; b += 1) {
+              bx += dir * (8 + Math.random() * 14);
+              by -= 10 + Math.random() * 14;
+              branch.push({ x: bx, y: by });
+            }
+            branches.push(branch);
+          }
+        }
+        this.bolts.push({
+          points,
+          branches,
+          life: 0,
+          maxLife: 0.16 + Math.random() * 0.12,
+          color,
+        });
+      }
     }
   }
 
@@ -393,6 +438,17 @@ export class KeyflowVisualizerEngine {
       bolt.life += dt;
       if (bolt.life >= bolt.maxLife) {
         this.bolts.splice(i, 1);
+      }
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i -= 1) {
+      const sw = this.shockwaves[i]!;
+      sw.life += dt;
+      if (sw.life >= sw.maxLife) {
+        this.shockwaves.splice(i, 1);
+      } else {
+        const progress = sw.life / sw.maxLife;
+        sw.radius = 4 + progress * (sw.maxRadius - 4);
       }
     }
   }
@@ -445,25 +501,40 @@ export class KeyflowVisualizerEngine {
         ctx.stroke();
       }
     } else if (state.themeId === 'fire') {
-      // Crackling crimson-amber flame edge inspired by the Rush E reference video
-      for (let layer = 0; layer < 2; layer += 1) {
+      // Taller layered crimson-amber flame ridge inspired by the Rush E reference video
+      const glowH = 48 * state.fxIntensity;
+      const fireBed = ctx.createLinearGradient(0, baseY - glowH, 0, height);
+      fireBed.addColorStop(0, rgba(primaryRgb, 0));
+      fireBed.addColorStop(0.55, rgba(primaryRgb, 0.24 * state.fxIntensity));
+      fireBed.addColorStop(1, rgba(secondaryRgb, 0.44 * state.fxIntensity));
+      ctx.fillStyle = fireBed;
+      ctx.fillRect(0, baseY - glowH, width, glowH);
+
+      for (let layer = 0; layer < 3; layer += 1) {
         ctx.beginPath();
+        ctx.moveTo(0, height);
         for (let i = 0; i <= segments; i += 1) {
           const x = (i / segments) * width;
-          const wave =
-            Math.sin(x * 0.045 + this.elapsed * 14 + layer * 2.2) * 1.6 +
-            Math.sin(x * 0.13 - this.elapsed * 26) * 1.4;
-          const y =
-            baseY - 1 - Math.abs(wave) * (layer === 0 ? 2.1 : 0.9) * state.fxIntensity;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          const tongue =
+            Math.abs(Math.sin(x * 0.032 + this.elapsed * (9 + layer * 4) + layer * 1.9)) *
+              (layer === 0 ? 12 : layer === 1 ? 7 : 3.5) +
+            Math.abs(Math.sin(x * 0.095 - this.elapsed * (19 + layer * 5))) *
+              (layer === 0 ? 8 : 4);
+          const y = baseY - tongue * state.fxIntensity;
+          ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = layer === 0 ? rgba(primaryRgb, 0.95) : rgba(secondaryRgb, 0.85);
-        ctx.lineWidth = layer === 0 ? 3.6 : 1.5;
-        ctx.stroke();
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fillStyle =
+          layer === 0
+            ? rgba(primaryRgb, 0.44)
+            : layer === 1
+              ? rgba(secondaryRgb, 0.36)
+              : 'rgba(255, 238, 210, 0.58)';
+        ctx.fill();
       }
-      ctx.fillStyle = 'rgba(255, 235, 220, 0.72)';
-      ctx.fillRect(0, baseY - 1, width, 1.5);
+      ctx.fillStyle = 'rgba(255, 244, 224, 0.85)';
+      ctx.fillRect(0, baseY - 1.5, width, 2);
     } else if (state.themeId === 'frost') {
       // Sharp crystalline shimmer edge
       const shimmer = ctx.createLinearGradient(0, 0, width, 0);
@@ -508,6 +579,12 @@ export class KeyflowVisualizerEngine {
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
     this.elapsed += safeDt;
+
+    // Immediately clear residual smoke/sparks/bolts on theme change so colors never bleed
+    if (this.lastThemeId !== null && this.lastThemeId !== state.themeId) {
+      this.clearEffects();
+    }
+    this.lastThemeId = state.themeId;
 
     const { keyMap, whiteCount } = this.ensureKeyLayout(
       width,
@@ -751,7 +828,17 @@ export class KeyflowVisualizerEngine {
         ctx.stroke();
       }
 
-      // Render crackling electric arcs
+      // Render crackling electric shockwave rings & forked arcs
+      for (const sw of this.shockwaves) {
+        const alpha = (1 - sw.life / sw.maxLife) * 0.65 * state.fxIntensity;
+        const rgb = hexToRgb(sw.color);
+        ctx.strokeStyle = rgba(rgb, alpha);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, Math.PI, 0, false);
+        ctx.stroke();
+      }
+
       for (const bolt of this.bolts) {
         const alpha = 1 - bolt.life / bolt.maxLife;
         const rgb = hexToRgb(bolt.color);
@@ -760,13 +847,24 @@ export class KeyflowVisualizerEngine {
           if (idx === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         });
-        ctx.strokeStyle = rgba(rgb, alpha * 0.9);
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = rgba(rgb, alpha * 0.92);
+        ctx.lineWidth = 2.8;
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+        ctx.lineWidth = 1.1;
         ctx.stroke();
+
+        for (const branch of bolt.branches) {
+          ctx.beginPath();
+          branch.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = rgba(rgb, alpha * 0.75);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
       }
 
       // Render sparks / embers / crystal shards / stardust

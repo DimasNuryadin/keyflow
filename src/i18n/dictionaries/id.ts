@@ -134,7 +134,7 @@ export const id: Dictionary = {
       midi: 'MIDI',
       playback: 'File MIDI',
     },
-    shortcutTip: 'Tips: ← / → ubah oktaf QWERTY · Geser tuts untuk glissando',
+    shortcutTip: 'Spasi: Putar/Jeda · Shift: Sustain · ? Shortcut',
   },
   themes: {
     electric: {

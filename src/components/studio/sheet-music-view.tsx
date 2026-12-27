@@ -63,9 +63,11 @@ export function SheetMusicView({
 
   const autoFingerings = useMemo(() => computeAutoFingerings(song.notes), [song.notes]);
 
-  const windowStart = currentTime - (WINDOW_SECONDS * PLAYHEAD_OFFSET_PCT) / 100;
+  const maxWindowStart = Math.max(0, song.duration - WINDOW_SECONDS * 0.75);
+  const rawWindowStart = currentTime - (WINDOW_SECONDS * PLAYHEAD_OFFSET_PCT) / 100;
+  const windowStart = Math.min(maxWindowStart, rawWindowStart);
   const windowEnd = windowStart + WINDOW_SECONDS;
-  const playheadX = (VIEW_WIDTH * PLAYHEAD_OFFSET_PCT) / 100;
+  const playheadX = ((currentTime - windowStart) / WINDOW_SECONDS) * VIEW_WIDTH;
 
   const visibleNotes = useMemo(() => {
     return song.notes.filter((n) => {
@@ -109,26 +111,22 @@ export function SheetMusicView({
   };
 
   return (
-    <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11141a]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <FileMusic className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-          <h2 className="text-xs font-semibold tracking-tight text-zinc-100">
-            {t.notation.title}
-          </h2>
-          <span className="hidden text-[11px] text-zinc-500 sm:inline">
-            · {t.notation.hint}
-          </span>
+    <div className="w-full bg-[#08090c]">
+      <div className="flex items-center justify-between gap-2 px-4 py-1.5">
+        <div className="flex items-center gap-2 text-xs text-[#858996]">
+          <FileMusic className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="font-medium text-[#e8e4dc]">{t.notation.title}</span>
+          <span className="hidden text-[11px] sm:inline">· {t.notation.hint}</span>
         </div>
 
         <button
           type="button"
           onClick={() => setShowFingering((prev) => !prev)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+            'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
             showFingering
-              ? 'border-white/[0.2] bg-zinc-100 text-zinc-950'
-              : 'border-white/[0.08] bg-[#0d1015] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-200',
+              ? 'bg-[#e8e4dc] text-[#09090b]'
+              : 'bg-white/[0.06] text-[#858996] hover:text-[#e8e4dc]',
           )}
         >
           <Hand className="h-3 w-3" aria-hidden="true" />
@@ -136,10 +134,10 @@ export function SheetMusicView({
         </button>
       </div>
 
-      <div className="bg-[#090b0f] px-2 py-2">
+      <div className="px-2 pb-1">
         <svg
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-          className="h-auto w-full select-none"
+          className="h-[136px] w-full select-none sm:h-[156px]"
           role="img"
           aria-label="Synchronized Grand Staff sheet music"
         >
@@ -331,6 +329,6 @@ export function SheetMusicView({
           })}
         </svg>
       </div>
-    </section>
+    </div>
   );
 }

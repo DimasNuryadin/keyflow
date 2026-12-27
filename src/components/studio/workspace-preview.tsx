@@ -1,7 +1,22 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Circle, FileMusic, Square, Video } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FileMusic,
+  Flame,
+  Globe,
+  GraduationCap,
+  Keyboard,
+  Music2,
+  Pause,
+  Play,
+  RotateCcw,
+  Sliders,
+  Square,
+  Upload,
+  Video,
+  X,
+} from 'lucide-react';
 import { InputToolbar } from '@/components/studio/input-toolbar';
 import { LearningPanel } from '@/components/studio/learning-panel';
 import { PianoKeyboard } from '@/components/studio/piano-keyboard';
@@ -9,53 +24,229 @@ import { PracticeBar } from '@/components/studio/practice-bar';
 import { SheetMusicView } from '@/components/studio/sheet-music-view';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
-import { TransportBar } from '@/components/studio/transport-bar';
 import { VisualizerCanvas } from '@/components/studio/visualizer-canvas';
+import { KeyflowLogo } from '@/components/ui/keyflow-logo';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
 import { usePianoInput } from '@/hooks/use-piano-input';
 import { useVideoExport } from '@/hooks/use-video-export';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
-import { KEYBOARD_RANGE_PRESETS, formatTime, midiToNoteName } from '@/lib/music';
+import {
+  KEYBOARD_RANGE_PRESETS,
+  buildPianoKeys,
+  formatTime,
+  midiToNoteName,
+} from '@/lib/music';
+import { PIANO_VOICE_PRESETS, type PianoVoiceId } from '@/lib/piano-engine';
+import { isEditableTarget } from '@/lib/qwerty-map';
+import { THEME_ORDER, VISUAL_THEME_PRESETS } from '@/themes/presets';
 import { useTheme } from '@/themes/provider';
 import type { ActiveNoteState, KeyLabelMode, KeyboardRangeId } from '@/types/midi';
 
-const ROADMAP_ITEMS = [
-  { key: 's0', done: true },
-  { key: 's1', done: true },
-  { key: 's2', done: true },
-  { key: 's3', done: true },
-  { key: 's4', done: true },
-  { key: 's5', done: true },
-  { key: 's6', done: true },
-  { key: 's7', done: true },
-] as const;
+type DrawerId = 'theme' | 'library' | 'practice' | 'device' | null;
 
 /**
- * Full Keyflow studio workspace integrating MIDI transport, practice tools,
- * optional Grand Staff notation sync, high-FPS elemental visualizer, WebM
- * export, interactive piano, music theory panel, and elemental themes.
+ * Full-bleed concert-instrument console for Keyflow.
+ * - Single 52px top hardware bar (zero double headers)
+ * - Global full-window drag & drop for `.mid` / `.midi` files
+ * - Edge-to-edge elemental waterfall occupying remaining height
+ * - Permanently visible grand-piano keybed (`shrink-0`) with crimson felt rail
+ * - Slide-over frosted-glass Inspector Drawer keeping the stage 100% fullscreen
  */
 export function WorkspacePreview() {
-  const { t } = useI18n();
-  const { settings, activePreset, activeAccentColor } = useTheme();
+  const { locale, setLocale, t } = useI18n();
+  const { settings, activePreset, activeAccentColor, setThemeId } = useTheme();
   const player = useMidiPlayer();
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
   const videoExport = useVideoExport();
 
   const [rangeId, setRangeId] = useState<KeyboardRangeId>('61');
   const [labelMode, setLabelMode] = useState<KeyLabelMode>('cOnly');
-  const [showSheetMusic, setShowSheetMusic] = useState(true);
+  const [showSheetMusic, setShowSheetMusic] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<DrawerId>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const dragDepthRef = useRef(0);
 
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasRef.current = canvas;
   }, []);
 
-  const themeCopy = t.themes[settings.themeId];
   const rangePreset = KEYBOARD_RANGE_PRESETS[rangeId];
+  const stageMinWidth = useMemo(() => {
+    const { whiteKeyCount } = buildPianoKeys(rangePreset.startNote, rangePreset.endNote);
+    return whiteKeyCount > 36
+      ? '1120px'
+      : whiteKeyCount > 18
+        ? `${whiteKeyCount * 28}px`
+        : '100%';
+  }, [rangePreset.endNote, rangePreset.startNote]);
 
-  // Merge user-played notes and MIDI playback notes onto the keyboard & visualizer.
+  const importMidiFile = player.importMidiFile;
+
+  // Global drag-and-drop listeners so dropping a `.mid` file anywhere imports cleanly
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) =>
+      Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+    const onDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDraggingFile(true);
+    };
+
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'copy';
+      }
+    };
+
+    const onDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) {
+        setIsDraggingFile(false);
+      }
+    };
+
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDraggingFile(false);
+
+      const file = event.dataTransfer?.files?.[0];
+      if (file) {
+        void importMidiFile(file);
+      }
+    };
+
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [importMidiFile]);
+
+  // Keep Middle C (C4) centered whenever the shared stage scrolls horizontally on mobile/tablet.
+  useEffect(() => {
+    const scroller = stageScrollRef.current;
+    if (!scroller) return;
+
+    const centerOnMiddleC = () => {
+      if (scroller.scrollWidth <= scroller.clientWidth) return;
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          (60 - rangePreset.startNote) /
+            Math.max(1, rangePreset.endNote - rangePreset.startNote),
+        ),
+      );
+      scroller.scrollLeft = ratio * scroller.scrollWidth - scroller.clientWidth / 2;
+    };
+
+    centerOnMiddleC();
+    const observer = new ResizeObserver(centerOnMiddleC);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [rangePreset.endNote, rangePreset.startNote]);
+
+  // Global studio keyboard shortcuts (non-conflicting with QWERTY piano keys)
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (showShortcuts) {
+          setShowShortcuts(false);
+        } else if (activeDrawer !== null) {
+          setActiveDrawer(null);
+        }
+        return;
+      }
+
+      if (isEditableTarget(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (!event.repeat) {
+          player.togglePlay();
+        }
+        return;
+      }
+
+      if (event.code === 'Backspace') {
+        event.preventDefault();
+        if (!event.repeat) {
+          player.stop();
+        }
+        return;
+      }
+
+      if (event.shiftKey && event.code === 'ArrowLeft') {
+        event.preventDefault();
+        player.seek(player.currentTime - 5);
+        return;
+      }
+
+      if (event.shiftKey && event.code === 'ArrowRight') {
+        event.preventDefault();
+        player.seek(player.currentTime + 5);
+        return;
+      }
+
+      if (event.code === 'ArrowUp') {
+        event.preventDefault();
+        player.setPlaybackRate(
+          Math.min(2, Math.round((player.playbackRate + 0.1) * 100) / 100),
+        );
+        return;
+      }
+
+      if (event.code === 'ArrowDown') {
+        event.preventDefault();
+        player.setPlaybackRate(
+          Math.max(0.25, Math.round((player.playbackRate - 0.1) * 100) / 100),
+        );
+        return;
+      }
+
+      if (event.key === '?') {
+        event.preventDefault();
+        setShowShortcuts((prev) => !prev);
+        return;
+      }
+
+      if (event.repeat) return;
+
+      if (event.code === 'KeyF') {
+        event.preventDefault();
+        setShowSheetMusic((prev) => !prev);
+        return;
+      }
+
+      if (event.code === 'KeyA') {
+        event.preventDefault();
+        input.setSoundEnabled((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [activeDrawer, input, player, showShortcuts]);
+
   const combinedActiveNotes = useMemo(() => {
     const merged = new Map<number, ActiveNoteState>(player.activeSongNotes);
     for (const [note, entry] of input.activeNotes) {
@@ -70,6 +261,19 @@ export function WorkspacePreview() {
   );
 
   const sustainVisible = input.sustainActive || player.songSustainActive;
+  const isPlaying = player.status === 'playing' || player.status === 'waiting';
+  const progressPct =
+    player.song.duration > 0
+      ? Math.min(100, (player.currentTime / player.song.duration) * 100)
+      : 0;
+  const loopStartPct =
+    player.song.duration > 0 && player.loopStart !== null
+      ? Math.min(100, (player.loopStart / player.song.duration) * 100)
+      : 0;
+  const loopEndPct =
+    player.song.duration > 0 && player.loopEnd !== null
+      ? Math.min(100, (player.loopEnd / player.song.duration) * 100)
+      : 100;
 
   const frameState = useMemo(
     () => ({
@@ -114,180 +318,338 @@ export function WorkspacePreview() {
     ],
   );
 
+  const toggleDrawer = (id: Exclude<DrawerId, null>) => {
+    setActiveDrawer((prev) => (prev === id ? null : id));
+  };
+
+  const drawerItems: Array<{
+    id: Exclude<DrawerId, null>;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'library',
+      label: locale === 'id' ? 'Lagu' : 'Songs',
+      icon: <Music2 className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'practice',
+      label: locale === 'id' ? 'Latihan' : 'Practice',
+      icon: <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'theme',
+      label: locale === 'id' ? 'Efek' : 'FX',
+      icon: <Flame className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'device',
+      label: locale === 'id' ? 'Piano' : 'Keys',
+      icon: <Sliders className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+  ];
+
+  const activeDrawerTitle =
+    activeDrawer === 'library'
+      ? locale === 'id'
+        ? 'Lagu & import MIDI'
+        : 'Songs & MIDI import'
+      : activeDrawer === 'practice'
+        ? locale === 'id'
+          ? 'Latihan & teori musik'
+          : 'Practice & music theory'
+        : activeDrawer === 'theme'
+          ? locale === 'id'
+            ? 'Efek & warna visual'
+            : 'Visual FX & colors'
+          : locale === 'id'
+            ? 'Suara piano & perangkat MIDI'
+            : 'Piano voice & MIDI device';
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="font-mono text-[11px] font-medium tracking-[0.18em] text-zinc-500 uppercase">
-          {t.studio.eyebrow}
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-          {t.studio.headline}
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">
-          {t.studio.subtitle}
-        </p>
-      </div>
-
-      {/* Transport Bar */}
-      <TransportBar
-        songTitle={player.song.title}
-        status={player.status}
-        currentTime={player.currentTime}
-        duration={player.song.duration}
-        playbackRate={player.playbackRate}
-        reverbMix={player.reverbMix}
-        loopEnabled={player.loopEnabled}
-        loopStart={player.loopStart}
-        loopEnd={player.loopEnd}
-        onTogglePlay={player.togglePlay}
-        onStop={player.stop}
-        onSeek={player.seek}
-        onChangeRate={player.setPlaybackRate}
-        onChangeReverb={player.setReverbMix}
-      />
-
-      {/* Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Metronome) */}
-      <PracticeBar
-        waitModeEnabled={player.waitModeEnabled}
-        waitingNotes={player.waitingNotes}
-        onToggleWaitMode={player.toggleWaitMode}
-        loopEnabled={player.loopEnabled}
-        loopStart={player.loopStart}
-        loopEnd={player.loopEnd}
-        onSetLoopA={player.setLoopPointA}
-        onSetLoopB={player.setLoopPointB}
-        onToggleLoop={player.toggleLoop}
-        onClearLoop={player.clearLoop}
-        autoRampEnabled={player.autoRampEnabled}
-        rampStep={player.rampStep}
-        loopPassCount={player.loopPassCount}
-        onToggleAutoRamp={player.toggleAutoRamp}
-        onChangeRampStep={player.setRampStep}
-        metronomeEnabled={player.metronomeEnabled}
-        currentBeat={player.currentBeat}
-        beatsPerBar={player.song.timeSignature[0]}
-        onToggleMetronome={player.toggleMetronome}
-        accuracyPct={player.accuracyPct}
-        hitCount={player.hitCount}
-        lastJudgment={player.lastJudgment}
-        onResetStats={player.resetPracticeStats}
-      />
-
-      {/* Synchronized Grand Staff Sheet Music (Split View) */}
-      {showSheetMusic ? (
-        <SheetMusicView
-          song={player.song}
-          currentTime={player.currentTime}
-          measureDuration={player.measureDuration}
-          mutedTracks={player.mutedTracks}
-          mutedHands={player.mutedHands}
-          leftHandColor={settings.leftHandColor}
-          rightHandColor={settings.rightHandColor}
-          accentColor={activeAccentColor}
-          colorMode={settings.colorMode}
-          onSeek={player.seek}
-        />
-      ) : null}
-
-      {/* Visualizer Stage + Interactive Piano Dock */}
-      <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#07080a]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#11141a]/80 px-4 py-2">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
-              {t.studio.stageLabel}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setShowSheetMusic((prev) => !prev)}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors',
-                showSheetMusic
-                  ? 'border-white/[0.18] bg-[#181c24] text-zinc-100'
-                  : 'border-white/[0.07] bg-[#0d1015] text-zinc-400 hover:text-zinc-200',
-              )}
-            >
-              <FileMusic className="h-3 w-3" aria-hidden="true" />
-              <span>{t.notation.toggleButton}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (videoExport.isRecording) {
-                  videoExport.stopRecording();
-                } else {
-                  videoExport.startRecording(canvasRef.current, player.song.title);
-                }
-              }}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors',
-                videoExport.isRecording
-                  ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
-                  : 'border-white/[0.07] bg-[#0d1015] text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200',
-              )}
-            >
-              {videoExport.isRecording ? (
-                <>
-                  <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                  <span>
-                    {t.notation.stopExport} · {formatTime(videoExport.recordingSeconds)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Video className="h-3 w-3" aria-hidden="true" />
-                  <span>{t.notation.exportVideo}</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-500">
-            {activeNoteEntries.length > 0 ? (
-              <span className="text-zinc-300">
-                {t.studio.stageActiveNotes}:{' '}
-                {activeNoteEntries
-                  .slice(0, 6)
-                  .map((e) => midiToNoteName(e.note))
-                  .join(' ')}
-              </span>
-            ) : null}
-            <span>
-              {t.studio.previewHitLineLabel}:{' '}
-              <strong className="font-medium text-zinc-300">
-                {activePreset.hitLineStyle.toUpperCase()}
-              </strong>
-            </span>
-            <span>
-              {t.studio.previewFxLabel}:{' '}
-              <strong className="font-medium text-zinc-300">{themeCopy.fxTag}</strong>
-            </span>
+    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#040406] text-[#e8e4dc]">
+      {/* Global Drag & Drop Overlay */}
+      {isDraggingFile ? (
+        <div className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040406]/85 backdrop-blur-md">
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#e8e4dc]/50 bg-[#0b0c10]/90 px-10 py-8 text-center shadow-2xl">
+            <Upload className="h-8 w-8 text-[#e8e4dc]" aria-hidden="true" />
+            <p className="mt-3 text-base font-medium tracking-tight text-[#e8e4dc]">
+              {locale === 'id'
+                ? 'Lepaskan file .mid di sini'
+                : 'Drop your .mid file here'}
+            </p>
+            <p className="mt-1 text-xs text-[#858996]">
+              {locale === 'id'
+                ? 'Otomatis dimuat dan siap dimainkan'
+                : 'Loads instantly and ready to play'}
+            </p>
           </div>
         </div>
+      ) : null}
 
-        {videoExport.exportError ? (
-          <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-[11px] text-rose-300">
-            {videoExport.exportError}
+      {/* Unified 52px Hardware Console Bar */}
+      <header className="z-30 flex h-[52px] shrink-0 items-center gap-3 border-b border-white/[0.065] bg-[#0b0c10]/95 px-3 backdrop-blur-md sm:px-4">
+        {/* Brand */}
+        <div className="flex shrink-0 items-center gap-2">
+          <KeyflowLogo
+            accentColor={activeAccentColor}
+            className="h-7 w-7 shrink-0 transition-transform duration-150 hover:scale-105"
+          />
+          <span className="hidden text-[13px] font-semibold tracking-tight text-[#e8e4dc] sm:inline">
+            Keyflow
+          </span>
+        </div>
+
+        <span className="hidden h-5 w-px bg-white/[0.08] sm:inline-block" />
+
+        {/* Primary Transport Cluster */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="relative inline-flex items-center justify-center">
+            {player.status === 'playing' ? (
+              <span
+                className="pointer-events-none absolute inset-0 animate-pulse rounded-full blur-md"
+                style={{ backgroundColor: `${activeAccentColor}55` }}
+                aria-hidden="true"
+              />
+            ) : null}
+            <button
+              type="button"
+              onClick={player.togglePlay}
+              aria-label={isPlaying ? t.transport.pause : t.transport.play}
+              className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#e8e4dc] text-[#09090b] transition-transform duration-100 ease-out hover:bg-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none active:scale-95"
+            >
+              {isPlaying ? (
+                <Pause className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              ) : (
+                <Play className="ml-[1px] h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              )}
+            </button>
           </div>
-        ) : null}
 
-        <VisualizerCanvas
-          frameState={frameState}
-          onCanvasReady={handleCanvasReady}
-          idleOverlay={
-            player.status === 'idle' && activeNoteEntries.length === 0 ? (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
-                <span className="rounded-md border border-white/[0.08] bg-[#090b0e]/85 px-3 py-1.5 font-mono text-[11px] text-zinc-400 backdrop-blur-sm">
-                  {t.studio.stageIdleHint}
+          <button
+            type="button"
+            onClick={player.stop}
+            aria-label={t.transport.restart}
+            title={t.transport.restart}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#858996] transition-colors hover:bg-white/[0.06] hover:text-[#e8e4dc] active:scale-95"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Center OLED Track + Scrubber */}
+        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-[#13151b] px-3 py-1.5">
+          <button
+            type="button"
+            onClick={() => toggleDrawer('library')}
+            className="hidden max-w-[180px] truncate text-left text-xs font-medium text-[#e8e4dc] transition-colors hover:text-white md:inline-block"
+            title={player.song.title}
+          >
+            {player.song.title}
+          </button>
+
+          <div className="relative flex min-w-[60px] flex-1 items-center">
+            {player.loopEnabled && loopEndPct > loopStartPct ? (
+              <span
+                className="pointer-events-none absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-emerald-400/25 ring-1 ring-emerald-400/50"
+                style={{
+                  left: `${loopStartPct}%`,
+                  width: `${Math.max(1, loopEndPct - loopStartPct)}%`,
+                }}
+                aria-hidden="true"
+              />
+            ) : null}
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, player.song.duration)}
+              step={0.05}
+              value={Math.min(player.currentTime, player.song.duration)}
+              onChange={(event) => player.seek(Number(event.target.value))}
+              aria-label={t.transport.timeline}
+              className="kf-slider relative w-full"
+              style={{
+                background: `linear-gradient(to right, ${activeAccentColor} ${progressPct}%, #232630 ${progressPct}%)`,
+              }}
+            />
+          </div>
+
+          <span className="shrink-0 font-mono text-[11px] text-[#858996] tabular-nums">
+            <span className="text-[#e8e4dc]">{formatTime(player.currentTime)}</span>
+            <span className="mx-1 hidden opacity-45 sm:inline">/</span>
+            <span className="hidden sm:inline">{formatTime(player.song.duration)}</span>
+          </span>
+        </div>
+
+        {/* Right Console Controls */}
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowSheetMusic((prev) => !prev)}
+            title={t.notation.toggleButton}
+            className={cn(
+              'hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all active:scale-95 lg:inline-flex',
+              showSheetMusic
+                ? 'bg-white/[0.12] text-[#e8e4dc]'
+                : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+            )}
+          >
+            <FileMusic className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.notation.toggleButton}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (videoExport.isRecording) {
+                videoExport.stopRecording();
+              } else {
+                videoExport.startRecording(canvasRef.current, player.song.title);
+              }
+            }}
+            title={t.notation.exportVideo}
+            className={cn(
+              'hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all active:scale-95 sm:inline-flex',
+              videoExport.isRecording
+                ? 'bg-rose-500/20 text-rose-300'
+                : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+            )}
+          >
+            {videoExport.isRecording ? (
+              <>
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
                 </span>
-              </div>
-            ) : null
-          }
-        />
+                <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                <span className="font-mono text-[11px] tabular-nums">
+                  {formatTime(videoExport.recordingSeconds)}
+                </span>
+              </>
+            ) : (
+              <>
+                <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden xl:inline">Rec</span>
+              </>
+            )}
+          </button>
 
-        {/* Interactive Piano Keyboard */}
-        <div className="bg-[#090b0e] px-2 pt-0 pb-2">
+          <span className="mx-1 hidden h-4 w-px bg-white/[0.08] md:inline-block" />
+
+          {drawerItems.map((item) => {
+            const active = activeDrawer === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => toggleDrawer(item.id)}
+                title={item.label}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-all active:scale-95 sm:px-2.5',
+                  active
+                    ? 'bg-[#e8e4dc] text-[#09090b]'
+                    : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+                )}
+              >
+                {item.icon}
+                <span className="hidden xl:inline">{item.label}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setShowShortcuts((prev) => !prev)}
+            title={locale === 'id' ? 'Shortcut keyboard (?)' : 'Keyboard shortcuts (?)'}
+            aria-label={locale === 'id' ? 'Shortcut keyboard' : 'Keyboard shortcuts'}
+            className={cn(
+              'hidden h-8 w-8 items-center justify-center rounded-md transition-colors sm:inline-flex',
+              showShortcuts
+                ? 'bg-white/[0.12] text-[#e8e4dc]'
+                : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+            )}
+          >
+            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}
+            title={t.header.languageLabel}
+            className="ml-0.5 hidden h-8 items-center gap-1 rounded-md px-2 font-mono text-[11px] text-[#858996] transition-colors hover:bg-white/[0.06] hover:text-[#e8e4dc] md:inline-flex"
+          >
+            <Globe className="h-3 w-3" aria-hidden="true" />
+            <span>{locale.toUpperCase()}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Error ribbons (export or invalid MIDI import) */}
+      {player.importError ? (
+        <div className="z-20 border-b border-rose-500/20 bg-rose-500/10 px-4 py-1 text-center text-[11px] text-rose-300">
+          {player.importError}
+        </div>
+      ) : null}
+      {videoExport.exportError ? (
+        <div className="z-20 border-b border-rose-500/20 bg-rose-500/10 px-4 py-1 text-center text-[11px] text-rose-300">
+          {videoExport.exportError}
+        </div>
+      ) : null}
+
+      {/* Optional Synchronized Sheet Music Ribbon */}
+      {showSheetMusic ? (
+        <div className="z-10 shrink-0 border-b border-white/[0.06] bg-[#08090c]">
+          <SheetMusicView
+            song={player.song}
+            currentTime={player.currentTime}
+            measureDuration={player.measureDuration}
+            mutedTracks={player.mutedTracks}
+            mutedHands={player.mutedHands}
+            leftHandColor={settings.leftHandColor}
+            rightHandColor={settings.rightHandColor}
+            accentColor={activeAccentColor}
+            colorMode={settings.colorMode}
+            onSeek={player.seek}
+          />
+        </div>
+      ) : null}
+
+      {/* Main Edge-to-Edge Stage + Piano (shared horizontal scroll keeps mobile aligned) */}
+      <div
+        ref={stageScrollRef}
+        className="kf-scroll relative flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-[#040406]"
+      >
+        <div
+          className="flex min-h-0 w-full flex-1 flex-col"
+          style={{ minWidth: stageMinWidth }}
+        >
+          <VisualizerCanvas
+            frameState={frameState}
+            onCanvasReady={handleCanvasReady}
+            idleOverlay={
+              player.status === 'idle' && activeNoteEntries.length === 0 ? (
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+                  <p className="text-lg font-medium tracking-tight text-[#e8e4dc]/90 sm:text-xl">
+                    {player.song.title}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={player.play}
+                    className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#e8e4dc] px-5 py-2 text-xs font-medium text-[#09090b] shadow-lg shadow-black/50 transition-transform duration-100 hover:bg-white active:scale-95"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    <span>{locale === 'id' ? 'Mulai mainkan' : 'Start playback'}</span>
+                  </button>
+                  <p className="text-xs text-[#858996]">
+                    {locale === 'id'
+                      ? 'Drop file .mid langsung ke layar, atau mainkan tuts di bawah'
+                      : 'Drop any .mid file right onto the stage, or play the keys below'}
+                  </p>
+                </div>
+              ) : null
+            }
+          />
+
           <PianoKeyboard
             startNote={rangePreset.startNote}
             endNote={rangePreset.endNote}
@@ -304,100 +666,314 @@ export function WorkspacePreview() {
             onPressNote={input.pressNote}
             onReleaseNote={input.releaseNote}
           />
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-2">
-            <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-              {t.studio.keyboardDockLabel} · {rangeId}
-            </span>
-            <span className="text-[11px] text-zinc-500">{t.input.shortcutTip}</span>
+        </div>
+      </div>
+
+      {/* Minimal 34px Bottom Status, Voice Selector & Quick Theme Rail */}
+      <footer className="z-20 flex h-[36px] shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] bg-[#0b0c10] px-3 text-[11px] text-[#858996] sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {/* Quick Piano Voice Dropdown */}
+          <select
+            value={player.voiceId}
+            onChange={(event) => player.setVoiceId(event.target.value as PianoVoiceId)}
+            aria-label={locale === 'id' ? 'Suara piano' : 'Piano voice'}
+            className="cursor-pointer rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#e8e4dc] hover:bg-white/[0.1] focus:outline-none"
+          >
+            {PIANO_VOICE_PRESETS.map((voice) => (
+              <option key={voice.id} value={voice.id} className="bg-[#0b0c10]">
+                {locale === 'id' ? voice.labelId : voice.labelEn}
+              </option>
+            ))}
+          </select>
+
+          <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
+          <span className="hidden shrink-0 font-mono text-[10px] tabular-nums sm:inline">
+            {rangeId} keys
+          </span>
+          <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
+          <button
+            type="button"
+            onClick={() => input.setSoundEnabled((prev) => !prev)}
+            className="shrink-0 transition-colors hover:text-[#e8e4dc]"
+          >
+            {input.soundEnabled ? t.input.soundOn : t.input.soundOff}
+          </button>
+          <span className="hidden h-3 w-px bg-white/[0.08] md:inline-block" />
+          <button
+            type="button"
+            onClick={() => input.setSustain(!input.sustainActive)}
+            className={cn(
+              'hidden shrink-0 transition-colors md:inline-block',
+              input.sustainActive ? 'text-[#e8e4dc]' : 'hover:text-[#e8e4dc]',
+            )}
+          >
+            {input.sustainActive ? t.input.sustainOn : t.input.sustainOff}
+          </button>
+          {activeNoteEntries.length > 0 ? (
+            <>
+              <span className="hidden h-3 w-px bg-white/[0.08] lg:inline-block" />
+              <span className="hidden truncate font-mono text-[10px] text-[#e8e4dc] lg:inline-block">
+                {activeNoteEntries
+                  .slice(0, 7)
+                  .map((e) => midiToNoteName(e.note))
+                  .join(' ')}
+              </span>
+            </>
+          ) : null}
+        </div>
+
+        {/* Live Elemental Theme Switcher */}
+        <div
+          className="flex shrink-0 items-center gap-1.5"
+          role="group"
+          aria-label={t.studio.themeSectionTitle}
+        >
+          {THEME_ORDER.map((id) => {
+            const preset = VISUAL_THEME_PRESETS[id];
+            const active = settings.themeId === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setThemeId(id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-all active:scale-95',
+                  active
+                    ? 'bg-white/[0.09] text-[#e8e4dc]'
+                    : 'text-[#858996] hover:text-[#e8e4dc]',
+                )}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: preset.primaryColor }}
+                />
+                <span className="hidden sm:inline">{t.themes[id].name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </footer>
+
+      {/* Minimal Keyboard Shortcuts Cheat-Sheet Modal */}
+      {showShortcuts ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setShowShortcuts(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-white/[0.1] bg-[#0b0c10] p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
+              <h2 className="text-sm font-medium tracking-tight text-[#e8e4dc]">
+                {locale === 'id' ? 'Shortcut Keyboard' : 'Keyboard Shortcuts'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts(false)}
+                aria-label="Close shortcuts"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-[#858996] hover:bg-white/[0.08] hover:text-[#e8e4dc]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="mt-3 space-y-2 text-xs">
+              {[
+                {
+                  keys: 'Space',
+                  desc: locale === 'id' ? 'Putar / Jeda lagu' : 'Play / Pause song',
+                },
+                {
+                  keys: 'Backspace',
+                  desc: locale === 'id' ? 'Ulang dari awal' : 'Restart from beginning',
+                },
+                {
+                  keys: 'Shift + ← / →',
+                  desc: locale === 'id' ? 'Lompat −5d / +5d' : 'Seek −5s / +5s',
+                },
+                {
+                  keys: '↑ / ↓',
+                  desc: locale === 'id' ? 'Kecepatan ±10%' : 'Speed ±10%',
+                },
+                {
+                  keys: 'F',
+                  desc:
+                    locale === 'id'
+                      ? 'Tampilkan / sembunyikan partitur'
+                      : 'Toggle Grand Staff sheet',
+                },
+                {
+                  keys: 'A',
+                  desc: locale === 'id' ? 'Mute / Unmute suara' : 'Mute / Unmute audio',
+                },
+                {
+                  keys: 'Shift (tahan)',
+                  desc: locale === 'id' ? 'Pedal sustain' : 'Hold sustain pedal',
+                },
+                {
+                  keys: '← / →',
+                  desc: locale === 'id' ? 'Geser oktaf QWERTY' : 'Shift QWERTY octave',
+                },
+                {
+                  keys: 'Z–M / Q–P',
+                  desc: locale === 'id' ? 'Mainkan tuts piano' : 'Play piano keys',
+                },
+                {
+                  keys: 'Esc',
+                  desc: locale === 'id' ? 'Tutup panel / modal' : 'Close drawer / modal',
+                },
+              ].map((item) => (
+                <li
+                  key={item.keys}
+                  className="flex items-center justify-between gap-3 py-0.5"
+                >
+                  <span className="text-[#858996]">{item.desc}</span>
+                  <kbd className="shrink-0 rounded-md bg-[#13151b] px-2 py-0.5 font-mono text-[11px] text-[#e8e4dc] ring-1 ring-white/[0.1]">
+                    {item.keys}
+                  </kbd>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
-      </section>
+      ) : null}
 
-      {/* Music Learning & Practice Analytics */}
-      <LearningPanel
-        song={player.song}
-        activeNotes={activeNoteEntries.map((entry) => entry.note)}
-        measureDuration={player.measureDuration}
-        analytics={player.analytics}
-        onSeekToMeasure={player.seekToMeasure}
-        onResetAnalytics={player.resetSongAnalytics}
-      />
-
-      {/* Theme & Elemental FX Controls */}
-      <ThemeSelector />
-
-      {/* Song Library & Importer */}
-      <SongLibrary
-        demoSongs={player.demoSongs}
-        activeSong={player.song}
-        mutedTracks={player.mutedTracks}
-        mutedHands={player.mutedHands}
-        importError={player.importError}
-        onSelectDemo={player.loadDemoSong}
-        onImportFile={player.importMidiFile}
-        onToggleTrackMute={player.toggleTrackMute}
-        onToggleHandMute={player.toggleHandMute}
-      />
-
-      {/* Input & Device Toolbar */}
-      <InputToolbar
-        midiStatus={input.midi.status}
-        midiDevices={input.midi.devices}
-        selectedDeviceId={input.midi.selectedDeviceId}
-        onSelectDevice={input.midi.setSelectedDeviceId}
-        onEnableMidi={() => void input.midi.enableMidi()}
-        rangeId={rangeId}
-        onChangeRange={setRangeId}
-        baseOctave={input.baseOctave}
-        onShiftOctave={input.shiftOctave}
-        labelMode={labelMode}
-        onChangeLabelMode={setLabelMode}
-        soundEnabled={input.soundEnabled}
-        onToggleSound={() => input.setSoundEnabled((prev) => !prev)}
-        sustainActive={input.sustainActive}
-        onToggleSustain={() => input.setSustain(!input.sustainActive)}
-        lastNote={input.lastNote}
-      />
-
-      {/* Build Stages Summary */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#11141a] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-            {t.studio.roadmapTitle}
-          </h2>
-          <span className="rounded-md bg-zinc-800/80 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
-            {t.studio.roadmapProgress}
-          </span>
-        </div>
-
-        <ul className="mt-3.5 grid gap-2 sm:grid-cols-2">
-          {ROADMAP_ITEMS.map((item, idx) => (
-            <li
-              key={item.key}
-              className={cn(
-                'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs',
-                item.done
-                  ? 'border-white/[0.1] bg-[#181c24]/70 text-zinc-100'
-                  : 'border-white/[0.05] bg-[#0d1015] text-zinc-400',
-              )}
+      {/* Frosted-Glass Slide-Over Inspector Drawer */}
+      {activeDrawer !== null ? (
+        <aside
+          className="kf-scroll fixed top-[52px] right-0 bottom-[36px] z-40 flex w-full max-w-[400px] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0b0c10]/94 shadow-2xl shadow-black/70 backdrop-blur-xl"
+          aria-label={activeDrawerTitle}
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.065] bg-[#0b0c10]/95 px-4 py-3 backdrop-blur-md">
+            <h2 className="text-sm font-medium tracking-tight text-[#e8e4dc]">
+              {activeDrawerTitle}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveDrawer(null)}
+              aria-label="Close panel"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[#858996] transition-colors hover:bg-white/[0.08] hover:text-[#e8e4dc]"
             >
-              {item.done ? (
-                <CheckCircle2
-                  className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                  aria-hidden="true"
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="space-y-4 p-4">
+            {activeDrawer === 'theme' ? <ThemeSelector /> : null}
+
+            {activeDrawer === 'library' ? (
+              <SongLibrary
+                demoSongs={player.demoSongs}
+                activeSong={player.song}
+                mutedTracks={player.mutedTracks}
+                mutedHands={player.mutedHands}
+                importError={player.importError}
+                onSelectDemo={(id) => {
+                  player.loadDemoSong(id);
+                }}
+                onImportFile={player.importMidiFile}
+                onToggleTrackMute={player.toggleTrackMute}
+                onToggleHandMute={player.toggleHandMute}
+              />
+            ) : null}
+
+            {activeDrawer === 'practice' ? (
+              <div className="space-y-4">
+                <PracticeBar
+                  waitModeEnabled={player.waitModeEnabled}
+                  waitingNotes={player.waitingNotes}
+                  onToggleWaitMode={player.toggleWaitMode}
+                  loopEnabled={player.loopEnabled}
+                  loopStart={player.loopStart}
+                  loopEnd={player.loopEnd}
+                  onSetLoopA={player.setLoopPointA}
+                  onSetLoopB={player.setLoopPointB}
+                  onToggleLoop={player.toggleLoop}
+                  onClearLoop={player.clearLoop}
+                  autoRampEnabled={player.autoRampEnabled}
+                  rampStep={player.rampStep}
+                  loopPassCount={player.loopPassCount}
+                  onToggleAutoRamp={player.toggleAutoRamp}
+                  onChangeRampStep={player.setRampStep}
+                  metronomeEnabled={player.metronomeEnabled}
+                  currentBeat={player.currentBeat}
+                  beatsPerBar={player.song.timeSignature[0]}
+                  onToggleMetronome={player.toggleMetronome}
+                  accuracyPct={player.accuracyPct}
+                  hitCount={player.hitCount}
+                  lastJudgment={player.lastJudgment}
+                  onResetStats={player.resetPracticeStats}
                 />
-              ) : (
-                <Circle
-                  className="h-3.5 w-3.5 shrink-0 text-zinc-600"
-                  aria-hidden="true"
+                <div className="rounded-lg bg-[#13151b] p-3">
+                  <div className="flex items-center justify-between text-xs text-[#858996]">
+                    <span>{t.transport.speedLabel}</span>
+                    <span className="font-mono text-[#e8e4dc] tabular-nums">
+                      {Math.round(player.playbackRate * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={1.5}
+                    step={0.05}
+                    value={player.playbackRate}
+                    onChange={(event) =>
+                      player.setPlaybackRate(Number(event.target.value))
+                    }
+                    className="kf-slider mt-2 w-full"
+                  />
+                  <div className="mt-3 flex items-center justify-between text-xs text-[#858996]">
+                    <span>{t.transport.reverbLabel}</span>
+                    <span className="font-mono text-[#e8e4dc] tabular-nums">
+                      {Math.round((player.reverbMix / 0.75) * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.75}
+                    step={0.05}
+                    value={player.reverbMix}
+                    onChange={(event) => player.setReverbMix(Number(event.target.value))}
+                    className="kf-slider mt-2 w-full"
+                  />
+                </div>
+                <LearningPanel
+                  song={player.song}
+                  activeNotes={activeNoteEntries.map((entry) => entry.note)}
+                  measureDuration={player.measureDuration}
+                  analytics={player.analytics}
+                  onSeekToMeasure={player.seekToMeasure}
+                  onResetAnalytics={player.resetSongAnalytics}
                 />
-              )}
-              <span className="font-mono text-[11px] text-zinc-500">S{idx}</span>
-              <span className="truncate">{t.stages[item.key]}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+              </div>
+            ) : null}
+
+            {activeDrawer === 'device' ? (
+              <InputToolbar
+                midiStatus={input.midi.status}
+                midiDevices={input.midi.devices}
+                selectedDeviceId={input.midi.selectedDeviceId}
+                onSelectDevice={input.midi.setSelectedDeviceId}
+                onEnableMidi={() => void input.midi.enableMidi()}
+                voiceId={player.voiceId}
+                onChangeVoice={player.setVoiceId}
+                rangeId={rangeId}
+                onChangeRange={setRangeId}
+                baseOctave={input.baseOctave}
+                onShiftOctave={input.shiftOctave}
+                labelMode={labelMode}
+                onChangeLabelMode={setLabelMode}
+                soundEnabled={input.soundEnabled}
+                onToggleSound={() => input.setSoundEnabled((prev) => !prev)}
+                sustainActive={input.sustainActive}
+                onToggleSustain={() => input.setSustain(!input.sustainActive)}
+                lastNote={input.lastNote}
+              />
+            ) : null}
+          </div>
+        </aside>
+      ) : null}
     </div>
   );
 }

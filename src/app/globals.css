@@ -1,11 +1,14 @@
 @import 'tailwindcss';
 
 :root {
-  --bg-canvas: #090b0e;
-  --bg-surface: #11141a;
-  --bg-surface-elevated: #181c24;
-  --border-subtle: rgba(255, 255, 255, 0.07);
+  --bg-canvas: #040406;
+  --bg-surface: #0b0c10;
+  --bg-well: #13151b;
+  --bg-surface-elevated: #191c24;
+  --border-subtle: rgba(255, 255, 255, 0.065);
   --border-highlight: rgba(255, 255, 255, 0.14);
+  --text-ivory: #e8e4dc;
+  --text-pewter: #858996;
 
   /* Active elemental theme tokens (updated dynamically by ThemeProvider) */
   --kf-accent: #ef4444;
@@ -29,14 +32,76 @@
 html,
 body {
   background-color: var(--bg-canvas);
-  color: #f4f4f5;
+  color: var(--text-ivory);
   min-height: 100%;
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+/* Precision anodized range sliders */
+input[type='range'].kf-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #232630;
+  cursor: pointer;
+}
+
+input[type='range'].kf-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--text-ivory);
+  border: 2px solid #0b0c10;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].kf-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.22);
+}
+
+input[type='range'].kf-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--text-ivory);
+  border: 2px solid #0b0c10;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle inspector scrollbar */
+.kf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.kf-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.kf-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kf-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+.kf-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {

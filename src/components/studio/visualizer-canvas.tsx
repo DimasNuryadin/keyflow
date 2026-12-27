@@ -13,9 +13,8 @@ interface VisualizerCanvasProps {
 }
 
 /**
- * HiDPI responsive Canvas host for `KeyflowVisualizerEngine`.
- * Reads the latest `frameState` via a ref inside `requestAnimationFrame`
- * so animations run smoothly at 60–120 FPS without triggering React re-renders.
+ * Full-bleed HiDPI Canvas host that strictly fills remaining flex height (`min-h-0 flex-1`).
+ * Absolute positioning on `<canvas>` prevents intrinsic sizing from squeezing the piano keybed.
  */
 export function VisualizerCanvas({
   frameState,
@@ -46,8 +45,8 @@ export function VisualizerCanvas({
     if (!ctx) return;
 
     const engine = new KeyflowVisualizerEngine();
-    let cssWidth = container.clientWidth;
-    let cssHeight = container.clientHeight;
+    let cssWidth = Math.max(1, container.clientWidth);
+    let cssHeight = Math.max(1, container.clientHeight);
 
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -83,9 +82,9 @@ export function VisualizerCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative h-72 w-full overflow-hidden bg-[#050608] sm:h-80 lg:h-[360px]"
+      className="relative min-h-[200px] w-full flex-1 overflow-hidden bg-[#040406]"
     >
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
       {idleOverlay}
     </div>
   );

@@ -134,7 +134,7 @@ export const en: Dictionary = {
       midi: 'MIDI',
       playback: 'MIDI File',
     },
-    shortcutTip: 'Tip: ← / → shifts QWERTY octave · Drag keys for glissando',
+    shortcutTip: 'Space: Play/Pause · Shift: Sustain · ? Shortcuts',
   },
   themes: {
     electric: {

@@ -19,8 +19,7 @@ const THEME_ICONS: Record<VisualThemeId, ReactNode> = {
 const COLOR_MODES: ColorModeId[] = ['mono', 'handSplit', 'velocity'];
 
 /**
- * Controls Keyflow's elemental visual theme preset, note coloring mode,
- * custom colors, FX intensity, fall speed, and bar labels.
+ * Sleek borderless-minimal theme & FX controls crafted for Keyflow's Inspector Drawer.
  */
 export function ThemeSelector() {
   const { t } = useI18n();
@@ -38,68 +37,53 @@ export function ThemeSelector() {
   } = useTheme();
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-[#11141a] p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
-            {t.studio.themeSectionTitle}
-          </h2>
-          <p className="mt-1 text-xs text-zinc-400">{t.studio.themeSectionHint}</p>
-        </div>
-        <span className="rounded-md border border-white/[0.08] bg-[#181c24] px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
-          {activeAccentColor.toUpperCase()}
-        </span>
-      </div>
+    <div className="space-y-5">
+      <div>
+        <p className="mb-2.5 text-xs text-[#858996]">{t.studio.themeSectionHint}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {THEME_ORDER.map((id) => {
+            const preset = VISUAL_THEME_PRESETS[id];
+            const copy = t.themes[id];
+            const isActive = settings.themeId === id;
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {THEME_ORDER.map((id) => {
-          const preset = VISUAL_THEME_PRESETS[id];
-          const copy = t.themes[id];
-          const isActive = settings.themeId === id;
-
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setThemeId(id)}
-              className={cn(
-                'flex flex-col items-start rounded-lg border p-3 text-left transition-all active:scale-[0.98]',
-                isActive
-                  ? 'border-white/[0.22] bg-[#181c24]'
-                  : 'border-white/[0.06] bg-[#0d1015] hover:border-white/[0.14] hover:bg-[#141820]',
-              )}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setThemeId(id)}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-lg p-2.5 text-left transition-all active:scale-[0.98]',
+                  isActive
+                    ? 'bg-white/[0.1] ring-1 ring-white/[0.22]'
+                    : 'bg-[#13151b] hover:bg-white/[0.06]',
+                )}
+              >
                 <span
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.08] bg-[#090b0e]"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-black/40"
                   style={{ color: preset.primaryColor }}
                 >
                   {THEME_ICONS[id]}
                 </span>
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor: preset.primaryColor,
-                    opacity: isActive ? 1 : 0.45,
-                  }}
-                />
-              </div>
-              <span className="mt-2.5 text-xs font-medium text-zinc-100">
-                {copy.name}
-              </span>
-              <span className="mt-0.5 font-mono text-[10px] tracking-wider text-zinc-500">
-                {copy.fxTag}
-              </span>
-            </button>
-          );
-        })}
+                <div className="min-w-0">
+                  <span className="block truncate text-xs font-medium text-[#e8e4dc]">
+                    {copy.name}
+                  </span>
+                  <span className="block truncate text-[10px] text-[#858996]">
+                    {copy.fxTag.toLowerCase()}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 font-mono text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
-            {t.studio.colorModeLabel}
-          </span>
+      {/* Color Mode */}
+      <div className="space-y-3 border-t border-white/[0.065] pt-4">
+        <span className="block text-xs font-medium text-[#e8e4dc]">
+          {t.studio.colorModeLabel}
+        </span>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
           {COLOR_MODES.map((mode) => {
             const active = settings.colorMode === mode;
             return (
@@ -108,103 +92,113 @@ export function ThemeSelector() {
                 type="button"
                 onClick={() => setColorMode(mode)}
                 className={cn(
-                  'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                  'rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors',
                   active
-                    ? 'border-white/[0.2] bg-zinc-100 text-zinc-950'
-                    : 'border-white/[0.07] bg-[#0d1015] text-zinc-400 hover:border-white/[0.15] hover:text-zinc-200',
+                    ? 'bg-[#e8e4dc] text-[#09090b]'
+                    : 'text-[#858996] hover:text-[#e8e4dc]',
                 )}
               >
-                {t.colorModes[mode]}
+                {t.colorModes[mode].split(' ')[0]}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           {settings.colorMode === 'handSplit' ? (
             <>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-400">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#858996]">
                 <span>{t.studio.handLeftLabel}</span>
                 <input
                   type="color"
                   value={settings.leftHandColor}
                   onChange={(event) => setLeftHandColor(event.target.value)}
-                  className="h-6 w-7 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
+                  className="h-6 w-8 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
                 />
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-400">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#858996]">
                 <span>{t.studio.handRightLabel}</span>
                 <input
                   type="color"
                   value={settings.rightHandColor}
                   onChange={(event) => setRightHandColor(event.target.value)}
-                  className="h-6 w-7 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
+                  className="h-6 w-8 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
                 />
               </label>
             </>
           ) : (
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-400">
+            <label className="flex w-full cursor-pointer items-center justify-between text-xs text-[#858996]">
               <span>{t.studio.customColorLabel}</span>
-              <input
-                type="color"
-                value={activeAccentColor}
-                onChange={(event) => setCustomPrimaryColor(event.target.value)}
-                className="h-6 w-7 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
-              />
+              <span className="inline-flex items-center gap-2">
+                <span className="font-mono text-[11px] text-[#e8e4dc]">
+                  {activeAccentColor.toUpperCase()}
+                </span>
+                <input
+                  type="color"
+                  value={activeAccentColor}
+                  onChange={(event) => setCustomPrimaryColor(event.target.value)}
+                  className="h-6 w-8 cursor-pointer rounded border border-white/[0.12] bg-transparent p-0.5"
+                />
+              </span>
             </label>
           )}
         </div>
       </div>
 
-      {/* FX Intensity, Fall Speed & Note Labels */}
-      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-3.5">
-        <div className="flex flex-wrap items-center gap-5">
-          <label className="flex items-center gap-2.5 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
-            <span>{t.studio.fxIntensityLabel}</span>
-            <input
-              type="range"
-              min={0.25}
-              max={1.5}
-              step={0.05}
-              value={settings.fxIntensity}
-              onChange={(event) => setFxIntensity(Number(event.target.value))}
-              className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
-            />
-            <span className="w-9 text-right text-zinc-300">
+      {/* Sliders */}
+      <div className="space-y-3.5 border-t border-white/[0.065] pt-4">
+        <label className="block space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-[#858996]">{t.studio.fxIntensityLabel}</span>
+            <span className="font-mono text-[#e8e4dc] tabular-nums">
               {Math.round(settings.fxIntensity * 100)}%
             </span>
-          </label>
+          </div>
+          <input
+            type="range"
+            min={0.25}
+            max={1.5}
+            step={0.05}
+            value={settings.fxIntensity}
+            onChange={(event) => setFxIntensity(Number(event.target.value))}
+            className="kf-slider w-full"
+          />
+        </label>
 
-          <label className="flex items-center gap-2.5 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
-            <span>{t.studio.noteSpeedLabel}</span>
-            <input
-              type="range"
-              min={1.4}
-              max={4}
-              step={0.1}
-              value={settings.lookaheadSeconds}
-              onChange={(event) => setLookaheadSeconds(Number(event.target.value))}
-              className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
-            />
-            <span className="w-9 text-right text-zinc-300">
+        <label className="block space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-[#858996]">{t.studio.noteSpeedLabel}</span>
+            <span className="font-mono text-[#e8e4dc] tabular-nums">
               {settings.lookaheadSeconds.toFixed(1)}s
             </span>
-          </label>
-        </div>
+          </div>
+          <input
+            type="range"
+            min={1.4}
+            max={4}
+            step={0.1}
+            value={settings.lookaheadSeconds}
+            onChange={(event) => setLookaheadSeconds(Number(event.target.value))}
+            className="kf-slider w-full"
+          />
+        </label>
 
         <button
           type="button"
           onClick={() => setShowNoteLabelsOnBars(!settings.showNoteLabelsOnBars)}
           className={cn(
-            'rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+            'flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors',
             settings.showNoteLabelsOnBars
-              ? 'border-white/[0.2] bg-zinc-100 text-zinc-950'
-              : 'border-white/[0.08] bg-[#0d1015] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-200',
+              ? 'bg-white/[0.1] text-[#e8e4dc] ring-1 ring-white/[0.18]'
+              : 'bg-[#13151b] text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
           )}
         >
-          {t.studio.barLabelsToggle}
+          <span>{t.studio.barLabelsToggle}</span>
+          <span className="font-mono text-[10px]">
+            {settings.showNoteLabelsOnBars ? 'On' : 'Off'}
+          </span>
         </button>
       </div>
-    </section>
+    </div>
   );
 }
