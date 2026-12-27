@@ -254,6 +254,32 @@ export class PianoAudioEngine {
     }, releaseMs);
   }
 
+  /**
+   * Plays a crisp woodblock-style metronome click synchronized with playback beats.
+   */
+  playMetronomeClick(accent: boolean): void {
+    const engine = this.ensureContext();
+    if (!engine) return;
+
+    const { context, dryGain } = engine;
+    const now = context.currentTime;
+    const osc = context.createOscillator();
+    const env = context.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(accent ? 1320 : 880, now);
+    osc.frequency.exponentialRampToValueAtTime(accent ? 660 : 440, now + 0.035);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(accent ? 0.28 : 0.16, now + 0.003);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+    osc.connect(env);
+    env.connect(dryGain);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
   stopAll(): void {
     for (const [note] of this.liveVoices) {
       this.noteOff(note, 0.08);

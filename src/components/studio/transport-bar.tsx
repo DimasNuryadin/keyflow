@@ -13,6 +13,9 @@ interface TransportBarProps {
   duration: number;
   playbackRate: number;
   reverbMix: number;
+  loopEnabled: boolean;
+  loopStart: number | null;
+  loopEnd: number | null;
   onTogglePlay: () => void;
   onStop: () => void;
   onSeek: (time: number) => void;
@@ -23,8 +26,8 @@ interface TransportBarProps {
 const SPEED_PRESETS = [0.5, 0.75, 1, 1.25, 1.5];
 
 /**
- * Compact transport bar with play/pause, restart, timeline scrubber,
- * tempo speed presets, and concert-hall reverb control.
+ * Compact transport bar with play/pause, restart, timeline scrubber with
+ * A-B loop range highlight, tempo speed presets, and concert-hall reverb control.
  */
 export function TransportBar({
   songTitle,
@@ -33,6 +36,9 @@ export function TransportBar({
   duration,
   playbackRate,
   reverbMix,
+  loopEnabled,
+  loopStart,
+  loopEnd,
   onTogglePlay,
   onStop,
   onSeek,
@@ -40,8 +46,12 @@ export function TransportBar({
   onChangeReverb,
 }: TransportBarProps) {
   const { t } = useI18n();
-  const isPlaying = status === 'playing';
+  const isPlaying = status === 'playing' || status === 'waiting';
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const loopStartPct =
+    duration > 0 && loopStart !== null ? Math.min(100, (loopStart / duration) * 100) : 0;
+  const loopEndPct =
+    duration > 0 && loopEnd !== null ? Math.min(100, (loopEnd / duration) * 100) : 100;
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#11141a] p-3.5 sm:p-4">
@@ -59,7 +69,13 @@ export function TransportBar({
             ) : (
               <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             )}
-            <span>{isPlaying ? t.transport.pause : t.transport.play}</span>
+            <span>
+              {status === 'waiting'
+                ? t.practice.waitingBadge
+                : isPlaying
+                  ? t.transport.pause
+                  : t.transport.play}
+            </span>
           </button>
 
           <button
@@ -84,6 +100,16 @@ export function TransportBar({
             </span>
           </div>
           <div className="relative flex items-center">
+            {loopEnabled && loopEndPct > loopStartPct ? (
+              <span
+                className="pointer-events-none absolute top-1/2 h-2.5 -translate-y-1/2 rounded-sm bg-emerald-400/25 ring-1 ring-emerald-400/50"
+                style={{
+                  left: `${loopStartPct}%`,
+                  width: `${Math.max(1, loopEndPct - loopStartPct)}%`,
+                }}
+                aria-hidden="true"
+              />
+            ) : null}
             <input
               type="range"
               min={0}
@@ -92,7 +118,7 @@ export function TransportBar({
               value={Math.min(currentTime, duration)}
               onChange={(event) => onSeek(Number(event.target.value))}
               aria-label={t.transport.timeline}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
+              className="relative h-1.5 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
               style={{
                 background: `linear-gradient(to right, var(--kf-accent) ${progressPct}%, #27272a ${progressPct}%)`,
               }}
@@ -122,6 +148,11 @@ export function TransportBar({
               {rate}×
             </button>
           ))}
+          {!SPEED_PRESETS.includes(playbackRate) ? (
+            <span className="rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-200">
+              {Math.round(playbackRate * 100)}%
+            </span>
+          ) : null}
         </div>
 
         <label className="flex items-center gap-2 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">

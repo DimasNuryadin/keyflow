@@ -49,13 +49,13 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 5 — Practice & Playback Controls
 
-- [ ] Play / Pause / Restart / Timeline scrubber with note density preview
-- [ ] Speed control (`0.25×` – `2.0×`) without pitch distortion
-- [ ] **A-B Smart Loop** by time or measure
-- [ ] **Wait Mode** (freezes song until user hits target key(s) via MIDI or computer keyboard)
-- [ ] **Auto-Tempo Ramp** (steps up BPM on clean loop passes)
-- [ ] Left / Right hand mute & practice isolation
-- [ ] Visual & audio metronome + timing feedback (_Early / Perfect / Late_)
+- [x] Play / Pause / Restart / Timeline scrubber
+- [x] Speed control (`0.25×` – `2.0×`) without pitch distortion
+- [x] **A-B Smart Loop** with highlighted scrubber region
+- [x] **Wait Mode** (freezes song until user hits target key(s) via MIDI, QWERTY, or pointer, with emerald target key highlight)
+- [x] **Auto-Tempo Ramp** (steps up speed `+5%` / `+10%` on each loop pass up to `100%`)
+- [x] Left / Right hand mute & practice isolation
+- [x] Visual & audio metronome + timing feedback (_Early / Perfect / Late_) and accuracy readout
 
 ## Stage 6 — Music Learning & Practice Analytics
 

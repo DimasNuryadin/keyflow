@@ -12,11 +12,16 @@ import {
 import { useWebMidi } from '@/hooks/use-web-midi';
 import type { ActiveNoteState, InputSource } from '@/types/midi';
 
+interface UsePianoInputOptions {
+  /** Fired whenever the user strikes a key via MIDI, QWERTY, or pointer. */
+  onUserNoteOn?: (note: number, velocity: number, source: InputSource) => void;
+}
+
 /**
  * Unifies mouse/touch, computer keyboard (QWERTY), and Web MIDI API input
  * into a single reactive piano state backed by the shared Keyflow audio engine.
  */
-export function usePianoInput() {
+export function usePianoInput(options: UsePianoInputOptions = {}) {
   const [activeNotes, setActiveNotes] = useState<Map<number, ActiveNoteState>>(
     () => new Map(),
   );
@@ -29,10 +34,15 @@ export function usePianoInput() {
   const pressedSourcesRef = useRef<Map<number, Set<InputSource>>>(new Map());
   const activeKeyCodesRef = useRef<Map<string, number>>(new Map());
   const baseOctaveRef = useRef(DEFAULT_BASE_OCTAVE);
+  const onUserNoteOnRef = useRef(options.onUserNoteOn);
 
   useEffect(() => {
     baseOctaveRef.current = baseOctave;
   }, [baseOctave]);
+
+  useEffect(() => {
+    onUserNoteOnRef.current = options.onUserNoteOn;
+  }, [options.onUserNoteOn]);
 
   useEffect(() => {
     getPianoAudioEngine().setEnabled(soundEnabled);
@@ -48,6 +58,7 @@ export function usePianoInput() {
     sources.add(source);
 
     getPianoAudioEngine().noteOn(note, clampedVel);
+    onUserNoteOnRef.current?.(note, clampedVel, source);
 
     const entry: ActiveNoteState = {
       note,

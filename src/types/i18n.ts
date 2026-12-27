@@ -59,6 +59,25 @@ export interface Dictionary {
     speedLabel: string;
     reverbLabel: string;
   };
+  practice: {
+    waitMode: string;
+    waitingBadge: string;
+    setA: string;
+    setB: string;
+    loop: string;
+    autoRamp: string;
+    rampStepLabel: string;
+    metronome: string;
+    pressLabel: string;
+    hitsLabel: string;
+    passesLabel: string;
+    resetStats: string;
+    judgments: {
+      perfect: string;
+      early: string;
+      late: string;
+    };
+  };
   input: {
     midiLabel: string;
     midiEnable: string;

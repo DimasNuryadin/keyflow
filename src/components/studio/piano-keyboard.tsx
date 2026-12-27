@@ -10,6 +10,7 @@ interface PianoKeyboardProps {
   startNote: number;
   endNote: number;
   activeNotes: Map<number, ActiveNoteState>;
+  targetNotes?: Set<number>;
   labelMode: KeyLabelMode;
   baseOctave: number;
   accentColor: string;
@@ -31,6 +32,7 @@ export function PianoKeyboard({
   startNote,
   endNote,
   activeNotes,
+  targetNotes,
   labelMode,
   baseOctave,
   accentColor,
@@ -135,6 +137,7 @@ export function PianoKeyboard({
         {/* White Keys */}
         {whiteKeys.map((key) => {
           const active = activeNotes.get(key.note);
+          const isTarget = Boolean(targetNotes?.has(key.note));
           const color = active ? getKeyAccent(key.note, active.velocity) : null;
           const displayLabel = getLabel(key.note, key.name, key.label);
           const isMiddleC = key.note === 60;
@@ -153,7 +156,9 @@ export function PianoKeyboard({
                 'relative flex flex-1 touch-none flex-col items-center justify-end rounded-b-[4px] border-x border-b border-zinc-950/70 pb-1.5 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
                   ? 'translate-y-[2px] bg-gradient-to-b from-white to-zinc-200'
-                  : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:from-white hover:to-zinc-200',
+                  : isTarget
+                    ? 'bg-gradient-to-b from-emerald-200 to-emerald-400/90'
+                    : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:from-white hover:to-zinc-200',
               )}
               style={
                 active && color
@@ -197,6 +202,7 @@ export function PianoKeyboard({
         {/* Black Keys */}
         {blackKeys.map((key) => {
           const active = activeNotes.get(key.note);
+          const isTarget = Boolean(targetNotes?.has(key.note));
           const color = active ? getKeyAccent(key.note, active.velocity) : null;
           const leftPct = ((key.whiteIndex + 1) / whiteKeyCount) * 100;
           const qwertyLabel =
@@ -216,7 +222,9 @@ export function PianoKeyboard({
                 'absolute top-0 z-10 flex h-[61%] -translate-x-1/2 touch-none flex-col items-center justify-end rounded-b-[4px] border border-zinc-950 pb-1.5 shadow-lg transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
                   ? 'translate-y-[2px] bg-gradient-to-b from-zinc-700 to-zinc-900'
-                  : 'bg-gradient-to-b from-zinc-800 via-zinc-900 to-black hover:from-zinc-700 hover:to-zinc-950',
+                  : isTarget
+                    ? 'border-emerald-300 bg-gradient-to-b from-emerald-500 to-emerald-700'
+                    : 'bg-gradient-to-b from-zinc-800 via-zinc-900 to-black hover:from-zinc-700 hover:to-zinc-950',
               )}
               style={{
                 left: `${leftPct}%`,

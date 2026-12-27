@@ -11,6 +11,12 @@ import type {
   PlaybackStatus,
 } from '@/types/midi';
 
+export type TimingJudgment = 'perfect' | 'early' | 'late';
+
+const CHORD_GROUP_EPSILON = 0.045;
+const JUDGMENT_WINDOW = 0.24;
+const PERFECT_WINDOW = 0.085;
+
 /**
  * Computes whether the sustain pedal (CC64) is active at a given timestamp.
  */
@@ -24,8 +30,8 @@ function isSustainAt(song: MidiSong, time: number): boolean {
 }
 
 /**
- * Drives accurate MIDI file playback synchronized with the Web Audio piano engine.
- * Uses a `requestAnimationFrame` clock anchored to `performance.now()` to prevent drift.
+ * Drives accurate MIDI file playback with Stage 5 practice tools:
+ * Wait Mode, A-B Smart Loop, Auto-Tempo Ramp, Metronome, and timing judgment.
  */
 export function useMidiPlayer() {
   const demoSongs = useMemo(() => getDemoSongs(), []);
@@ -38,30 +44,76 @@ export function useMidiPlayer() {
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
   const [importError, setImportError] = useState<string | null>(null);
 
+  // Stage 5 Practice States
+  const [loopEnabled, setLoopEnabled] = useState(false);
+  const [loopStart, setLoopStart] = useState<number | null>(null);
+  const [loopEnd, setLoopEnd] = useState<number | null>(null);
+  const [autoRampEnabled, setAutoRampEnabled] = useState(false);
+  const [rampStep, setRampStep] = useState(0.05);
+  const [loopPassCount, setLoopPassCount] = useState(0);
+  const [waitModeEnabled, setWaitModeEnabled] = useState(false);
+  const [waitingNotes, setWaitingNotes] = useState<Set<number>>(() => new Set());
+  const [metronomeEnabled, setMetronomeEnabled] = useState(false);
+  const [currentBeat, setCurrentBeat] = useState(1);
+  const [hitCount, setHitCount] = useState(0);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [lastJudgment, setLastJudgment] = useState<TimingJudgment | null>(null);
+
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
   const timeRef = useRef<number>(0);
   const nextNoteIdxRef = useRef<number>(0);
+  const lastBeatIndexRef = useRef<number>(-1);
   const songRef = useRef<MidiSong>(song);
   const rateRef = useRef<number>(playbackRate);
   const mutedTracksRef = useRef<Set<number>>(mutedTracks);
   const mutedHandsRef = useRef<Set<HandAssignment>>(mutedHands);
+  const loopEnabledRef = useRef(false);
+  const loopStartRef = useRef<number | null>(null);
+  const loopEndRef = useRef<number | null>(null);
+  const autoRampRef = useRef(false);
+  const rampStepRef = useRef(0.05);
+  const waitModeRef = useRef(false);
+  const waitingNotesRef = useRef<Set<number>>(new Set());
+  const metronomeRef = useRef(false);
+  const statusRef = useRef<PlaybackStatus>('idle');
 
   useEffect(() => {
     songRef.current = song;
   }, [song]);
-
   useEffect(() => {
     rateRef.current = playbackRate;
   }, [playbackRate]);
-
   useEffect(() => {
     mutedTracksRef.current = mutedTracks;
   }, [mutedTracks]);
-
   useEffect(() => {
     mutedHandsRef.current = mutedHands;
   }, [mutedHands]);
+  useEffect(() => {
+    loopEnabledRef.current = loopEnabled;
+  }, [loopEnabled]);
+  useEffect(() => {
+    loopStartRef.current = loopStart;
+  }, [loopStart]);
+  useEffect(() => {
+    loopEndRef.current = loopEnd;
+  }, [loopEnd]);
+  useEffect(() => {
+    autoRampRef.current = autoRampEnabled;
+  }, [autoRampEnabled]);
+  useEffect(() => {
+    rampStepRef.current = rampStep;
+  }, [rampStep]);
+  useEffect(() => {
+    waitModeRef.current = waitModeEnabled;
+  }, [waitModeEnabled]);
+  useEffect(() => {
+    metronomeRef.current = metronomeEnabled;
+  }, [metronomeEnabled]);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const stopLoop = useCallback(() => {
     if (rafRef.current !== null) {
@@ -80,36 +132,121 @@ export function useMidiPlayer() {
     nextNoteIdxRef.current = idx;
   }, []);
 
+  const isNotePlayable = useCallback(
+    (trackIndex: number, hand: HandAssignment) =>
+      !mutedTracksRef.current.has(trackIndex) && !mutedHandsRef.current.has(hand),
+    [],
+  );
+
   const runLoop = useCallback(() => {
     const step = (now: number) => {
       const deltaSeconds = Math.min(0.1, (now - lastFrameRef.current) / 1000);
       lastFrameRef.current = now;
 
       const activeSong = songRef.current;
+      const effectiveStart = loopStartRef.current ?? 0;
+      const effectiveEnd = loopEndRef.current ?? activeSong.duration;
       const nextTime = timeRef.current + deltaSeconds * rateRef.current;
 
-      // Trigger notes crossing into the current frame window.
-      const engine = getPianoAudioEngine();
-      while (nextNoteIdxRef.current < activeSong.notes.length) {
-        const note = activeSong.notes[nextNoteIdxRef.current];
-        if (!note || note.startTime > nextTime) break;
-
-        nextNoteIdxRef.current += 1;
-        if (
-          !mutedTracksRef.current.has(note.trackIndex) &&
-          !mutedHandsRef.current.has(note.hand)
-        ) {
-          const sustainHeld = isSustainAt(activeSong, note.startTime);
-          const effectiveDuration =
-            (note.duration + (sustainHeld ? 0.85 : 0)) / Math.max(0.25, rateRef.current);
-          engine.playNote(note.note, note.velocity, effectiveDuration);
+      // Metronome pulse synced to song BPM & time signature
+      const beatSeconds = 60 / Math.max(20, activeSong.bpm);
+      const beatIndex = Math.floor(nextTime / beatSeconds);
+      if (beatIndex !== lastBeatIndexRef.current && nextTime >= 0) {
+        lastBeatIndexRef.current = beatIndex;
+        const beatsPerBar = Math.max(1, activeSong.timeSignature[0]);
+        const beatInBar = (beatIndex % beatsPerBar) + 1;
+        setCurrentBeat(beatInBar);
+        if (metronomeRef.current) {
+          getPianoAudioEngine().playMetronomeClick(beatInBar === 1);
         }
+      }
+
+      // Wait Mode: freeze right on the next unplayed chord/note cluster
+      if (waitModeRef.current) {
+        while (nextNoteIdxRef.current < activeSong.notes.length) {
+          const candidate = activeSong.notes[nextNoteIdxRef.current];
+          if (!candidate) break;
+          if (!isNotePlayable(candidate.trackIndex, candidate.hand)) {
+            nextNoteIdxRef.current += 1;
+            continue;
+          }
+          if (candidate.startTime > nextTime) break;
+
+          // Collect all simultaneous playable notes at this arrival time
+          const targetTime = candidate.startTime;
+          const chordTargets = new Set<number>();
+          let scan = nextNoteIdxRef.current;
+          while (scan < activeSong.notes.length) {
+            const sibling = activeSong.notes[scan];
+            if (!sibling || sibling.startTime - targetTime > CHORD_GROUP_EPSILON) break;
+            if (isNotePlayable(sibling.trackIndex, sibling.hand)) {
+              chordTargets.add(sibling.note);
+            }
+            scan += 1;
+          }
+
+          if (chordTargets.size > 0) {
+            nextNoteIdxRef.current = scan;
+            timeRef.current = targetTime;
+            waitingNotesRef.current = chordTargets;
+            setWaitingNotes(new Set(chordTargets));
+            setCurrentTime(targetTime);
+            setStatus('waiting');
+            statusRef.current = 'waiting';
+            rafRef.current = null;
+            return;
+          }
+
+          nextNoteIdxRef.current = scan;
+        }
+      } else {
+        // Normal playback: trigger audio for notes crossing frame window
+        const engine = getPianoAudioEngine();
+        while (nextNoteIdxRef.current < activeSong.notes.length) {
+          const note = activeSong.notes[nextNoteIdxRef.current];
+          if (!note || note.startTime > nextTime) break;
+
+          nextNoteIdxRef.current += 1;
+          if (isNotePlayable(note.trackIndex, note.hand)) {
+            const sustainHeld = isSustainAt(activeSong, note.startTime);
+            const effectiveDuration =
+              (note.duration + (sustainHeld ? 0.85 : 0)) /
+              Math.max(0.25, rateRef.current);
+            engine.playNote(note.note, note.velocity, effectiveDuration);
+          }
+        }
+      }
+
+      // Check A-B Smart Loop wrap + optional Auto-Tempo Ramp
+      if (
+        loopEnabledRef.current &&
+        effectiveEnd > effectiveStart &&
+        nextTime >= effectiveEnd
+      ) {
+        timeRef.current = effectiveStart;
+        lastBeatIndexRef.current = -1;
+        syncNextNotePointer(activeSong, effectiveStart);
+        setLoopPassCount((prev) => prev + 1);
+        setCurrentTime(effectiveStart);
+
+        if (autoRampRef.current && rateRef.current < 1) {
+          const ramped = Math.min(
+            1,
+            Math.round((rateRef.current + rampStepRef.current) * 100) / 100,
+          );
+          rateRef.current = ramped;
+          setPlaybackRateState(ramped);
+        }
+
+        rafRef.current = requestAnimationFrame(step);
+        return;
       }
 
       if (nextTime >= activeSong.duration + 0.4) {
         timeRef.current = activeSong.duration;
         setCurrentTime(activeSong.duration);
         setStatus('paused');
+        statusRef.current = 'paused';
         rafRef.current = null;
         return;
       }
@@ -121,7 +258,7 @@ export function useMidiPlayer() {
 
     lastFrameRef.current = performance.now();
     rafRef.current = requestAnimationFrame(step);
-  }, []);
+  }, [isNotePlayable, syncNextNotePointer]);
 
   useEffect(() => {
     return () => {
@@ -132,22 +269,29 @@ export function useMidiPlayer() {
   const play = useCallback(() => {
     const activeSong = songRef.current;
     if (timeRef.current >= activeSong.duration) {
-      timeRef.current = 0;
-      setCurrentTime(0);
-      syncNextNotePointer(activeSong, 0);
+      timeRef.current = loopEnabledRef.current ? (loopStartRef.current ?? 0) : 0;
+      setCurrentTime(timeRef.current);
+      syncNextNotePointer(activeSong, timeRef.current);
     }
+    waitingNotesRef.current.clear();
+    setWaitingNotes(new Set());
     stopLoop();
+    lastBeatIndexRef.current = -1;
     setStatus('playing');
+    statusRef.current = 'playing';
     runLoop();
   }, [runLoop, stopLoop, syncNextNotePointer]);
 
   const pause = useCallback(() => {
     stopLoop();
+    waitingNotesRef.current.clear();
+    setWaitingNotes(new Set());
     setStatus('paused');
+    statusRef.current = 'paused';
   }, [stopLoop]);
 
   const togglePlay = useCallback(() => {
-    if (status === 'playing') {
+    if (status === 'playing' || status === 'waiting') {
       pause();
     } else {
       play();
@@ -156,10 +300,16 @@ export function useMidiPlayer() {
 
   const stop = useCallback(() => {
     stopLoop();
-    timeRef.current = 0;
-    syncNextNotePointer(songRef.current, 0);
-    setCurrentTime(0);
+    const startAt = loopEnabledRef.current ? (loopStartRef.current ?? 0) : 0;
+    timeRef.current = startAt;
+    lastBeatIndexRef.current = -1;
+    waitingNotesRef.current.clear();
+    setWaitingNotes(new Set());
+    syncNextNotePointer(songRef.current, startAt);
+    setCurrentTime(startAt);
+    setCurrentBeat(1);
     setStatus('idle');
+    statusRef.current = 'idle';
     getPianoAudioEngine().stopAll();
   }, [stopLoop, syncNextNotePointer]);
 
@@ -167,10 +317,71 @@ export function useMidiPlayer() {
     (targetTime: number) => {
       const clamped = Math.max(0, Math.min(songRef.current.duration, targetTime));
       timeRef.current = clamped;
+      lastBeatIndexRef.current = -1;
+      waitingNotesRef.current.clear();
+      setWaitingNotes(new Set());
       syncNextNotePointer(songRef.current, clamped);
       setCurrentTime(clamped);
     },
     [syncNextNotePointer],
+  );
+
+  /**
+   * Evaluates a user-pressed key (from Web MIDI, QWERTY, or pointer) against
+   * Wait Mode target notes and timing windows.
+   */
+  const notifyUserNoteOn = useCallback(
+    (note: number) => {
+      // Wait Mode resolution
+      if (statusRef.current === 'waiting' && waitingNotesRef.current.size > 0) {
+        setAttemptCount((prev) => prev + 1);
+        if (waitingNotesRef.current.has(note)) {
+          const next = new Set(waitingNotesRef.current);
+          next.delete(note);
+          waitingNotesRef.current = next;
+          setWaitingNotes(next);
+          setHitCount((prev) => prev + 1);
+          setLastJudgment('perfect');
+
+          if (next.size === 0) {
+            setStatus('playing');
+            statusRef.current = 'playing';
+            runLoop();
+          }
+        } else {
+          setLastJudgment('late');
+        }
+        return;
+      }
+
+      // Live play-along timing judgment during normal playback
+      if (statusRef.current !== 'playing') return;
+      const nowTime = timeRef.current;
+      let bestDelta = Number.POSITIVE_INFINITY;
+
+      for (const candidate of songRef.current.notes) {
+        if (candidate.startTime > nowTime + JUDGMENT_WINDOW) break;
+        if (candidate.startTime < nowTime - JUDGMENT_WINDOW) continue;
+        if (candidate.note !== note) continue;
+        if (!isNotePlayable(candidate.trackIndex, candidate.hand)) continue;
+
+        const delta = nowTime - candidate.startTime;
+        if (Math.abs(delta) < Math.abs(bestDelta)) {
+          bestDelta = delta;
+        }
+      }
+
+      if (Number.isFinite(bestDelta)) {
+        setAttemptCount((prev) => prev + 1);
+        setHitCount((prev) => prev + 1);
+        if (Math.abs(bestDelta) <= PERFECT_WINDOW) {
+          setLastJudgment('perfect');
+        } else {
+          setLastJudgment(bestDelta < 0 ? 'early' : 'late');
+        }
+      }
+    },
+    [isNotePlayable, runLoop],
   );
 
   const loadSong = useCallback(
@@ -179,11 +390,22 @@ export function useMidiPlayer() {
       songRef.current = nextSong;
       timeRef.current = 0;
       nextNoteIdxRef.current = 0;
+      lastBeatIndexRef.current = -1;
+      waitingNotesRef.current.clear();
       setSong(nextSong);
       setCurrentTime(0);
       setStatus('idle');
+      statusRef.current = 'idle';
       setMutedTracks(new Set());
       setMutedHands(new Set());
+      setWaitingNotes(new Set());
+      setLoopStart(null);
+      setLoopEnd(null);
+      setLoopEnabled(false);
+      setLoopPassCount(0);
+      setHitCount(0);
+      setAttemptCount(0);
+      setLastJudgment(null);
       setImportError(null);
       getPianoAudioEngine().stopAll();
     },
@@ -223,11 +445,8 @@ export function useMidiPlayer() {
   const toggleTrackMute = useCallback((trackIndex: number) => {
     setMutedTracks((prev) => {
       const next = new Set(prev);
-      if (next.has(trackIndex)) {
-        next.delete(trackIndex);
-      } else {
-        next.add(trackIndex);
-      }
+      if (next.has(trackIndex)) next.delete(trackIndex);
+      else next.add(trackIndex);
       return next;
     });
   }, []);
@@ -235,17 +454,16 @@ export function useMidiPlayer() {
   const toggleHandMute = useCallback((hand: HandAssignment) => {
     setMutedHands((prev) => {
       const next = new Set(prev);
-      if (next.has(hand)) {
-        next.delete(hand);
-      } else {
-        next.add(hand);
-      }
+      if (next.has(hand)) next.delete(hand);
+      else next.add(hand);
       return next;
     });
   }, []);
 
   const setPlaybackRate = useCallback((rate: number) => {
-    setPlaybackRateState(Math.max(0.25, Math.min(2, rate)));
+    const clamped = Math.max(0.25, Math.min(2, rate));
+    rateRef.current = clamped;
+    setPlaybackRateState(clamped);
   }, []);
 
   const setReverbMix = useCallback((mix: number) => {
@@ -254,9 +472,68 @@ export function useMidiPlayer() {
     getPianoAudioEngine().setReverbMix(clamped);
   }, []);
 
+  const setLoopPointA = useCallback(() => {
+    const a = timeRef.current;
+    setLoopStart(a);
+    if (loopEndRef.current !== null && loopEndRef.current <= a) {
+      setLoopEnd(null);
+    }
+  }, []);
+
+  const setLoopPointB = useCallback(() => {
+    const b = timeRef.current;
+    const a = loopStartRef.current ?? 0;
+    if (b <= a + 0.5) return;
+    if (loopStartRef.current === null) {
+      setLoopStart(0);
+    }
+    setLoopEnd(b);
+    setLoopEnabled(true);
+  }, []);
+
+  const clearLoop = useCallback(() => {
+    setLoopEnabled(false);
+    setLoopStart(null);
+    setLoopEnd(null);
+    setLoopPassCount(0);
+  }, []);
+
+  const toggleLoop = useCallback(() => {
+    setLoopEnabled((prev) => !prev);
+  }, []);
+
+  const toggleWaitMode = useCallback(() => {
+    setWaitModeEnabled((prev) => {
+      const next = !prev;
+      if (!next && statusRef.current === 'waiting') {
+        waitingNotesRef.current.clear();
+        setWaitingNotes(new Set());
+        setStatus('playing');
+        statusRef.current = 'playing';
+        runLoop();
+      }
+      return next;
+    });
+  }, [runLoop]);
+
+  const toggleAutoRamp = useCallback(() => {
+    setAutoRampEnabled((prev) => !prev);
+  }, []);
+
+  const toggleMetronome = useCallback(() => {
+    setMetronomeEnabled((prev) => !prev);
+  }, []);
+
+  const resetPracticeStats = useCallback(() => {
+    setHitCount(0);
+    setAttemptCount(0);
+    setLastJudgment(null);
+    setLoopPassCount(0);
+  }, []);
+
   const activeSongNotes = useMemo(() => {
     const map = new Map<number, ActiveNoteState>();
-    if (status !== 'playing' && status !== 'paused') return map;
+    if (status !== 'playing' && status !== 'paused' && status !== 'waiting') return map;
 
     for (const n of song.notes) {
       if (n.startTime > currentTime) break;
@@ -280,11 +557,14 @@ export function useMidiPlayer() {
 
   const songSustainActive = useMemo(
     () =>
-      status === 'playing' || status === 'paused'
+      status === 'playing' || status === 'paused' || status === 'waiting'
         ? isSustainAt(song, currentTime)
         : false,
     [currentTime, song, status],
   );
+
+  const accuracyPct =
+    attemptCount > 0 ? Math.round((hitCount / attemptCount) * 100) : null;
 
   return {
     demoSongs,
@@ -298,6 +578,20 @@ export function useMidiPlayer() {
     importError,
     activeSongNotes,
     songSustainActive,
+    loopEnabled,
+    loopStart,
+    loopEnd,
+    autoRampEnabled,
+    rampStep,
+    loopPassCount,
+    waitModeEnabled,
+    waitingNotes,
+    metronomeEnabled,
+    currentBeat,
+    hitCount,
+    attemptCount,
+    accuracyPct,
+    lastJudgment,
     play,
     pause,
     togglePlay,
@@ -309,5 +603,15 @@ export function useMidiPlayer() {
     toggleHandMute,
     setPlaybackRate,
     setReverbMix,
+    setLoopPointA,
+    setLoopPointB,
+    clearLoop,
+    toggleLoop,
+    toggleWaitMode,
+    toggleAutoRamp,
+    setRampStep,
+    toggleMetronome,
+    resetPracticeStats,
+    notifyUserNoteOn,
   };
 }

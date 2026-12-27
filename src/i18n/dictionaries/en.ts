@@ -7,7 +7,7 @@ export const en: Dictionary = {
       'GPU-accelerated MIDI piano visualizer with elemental FX themes, Web MIDI support, and structured music learning tools.',
   },
   header: {
-    stageBadge: 'Stage 4 · Visualizer FX',
+    stageBadge: 'Stage 5 · Practice Mode',
     repoLink: 'GitHub',
     languageLabel: 'Language',
   },
@@ -34,7 +34,7 @@ export const en: Dictionary = {
     keyboardDockLabel: 'INTERACTIVE PIANO',
     keyboardDockHint: 'Click/drag keys for glissando · Hold Space for sustain',
     roadmapTitle: 'Build Stages',
-    roadmapProgress: '5 / 8 completed',
+    roadmapProgress: '6 / 8 completed',
   },
   library: {
     title: 'Demo Songs',
@@ -51,6 +51,25 @@ export const en: Dictionary = {
     timeline: 'Playback timeline',
     speedLabel: 'Speed',
     reverbLabel: 'Reverb',
+  },
+  practice: {
+    waitMode: 'Wait Mode',
+    waitingBadge: 'Waiting',
+    setA: 'Set loop start (A)',
+    setB: 'Set loop end (B)',
+    loop: 'Loop',
+    autoRamp: 'Auto Ramp',
+    rampStepLabel: 'Tempo ramp increment',
+    metronome: 'Metronome',
+    pressLabel: 'Press',
+    hitsLabel: 'hits',
+    passesLabel: 'Pass',
+    resetStats: 'Reset practice stats',
+    judgments: {
+      perfect: 'Perfect',
+      early: 'Early',
+      late: 'Late',
+    },
   },
   input: {
     midiLabel: 'MIDI',

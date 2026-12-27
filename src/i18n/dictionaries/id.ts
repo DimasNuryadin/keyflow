@@ -7,7 +7,7 @@ export const id: Dictionary = {
       'Aplikasi visualizer piano MIDI berbasis GPU dengan tema efek elemental, dukungan Web MIDI, dan fitur belajar musik interaktif.',
   },
   header: {
-    stageBadge: 'Tahap 4 · Visualizer FX',
+    stageBadge: 'Tahap 5 · Mode Latihan',
     repoLink: 'GitHub',
     languageLabel: 'Bahasa',
   },
@@ -34,7 +34,7 @@ export const id: Dictionary = {
     keyboardDockLabel: 'PIANO INTERAKTIF',
     keyboardDockHint: 'Klik/geser tuts untuk glissando · Tahan Spasi untuk sustain',
     roadmapTitle: 'Tahapan Pengembangan',
-    roadmapProgress: '5 / 8 selesai',
+    roadmapProgress: '6 / 8 selesai',
   },
   library: {
     title: 'Lagu Demo',
@@ -51,6 +51,25 @@ export const id: Dictionary = {
     timeline: 'Timeline pemutaran',
     speedLabel: 'Kecepatan',
     reverbLabel: 'Reverb',
+  },
+  practice: {
+    waitMode: 'Wait Mode',
+    waitingBadge: 'Menunggu',
+    setA: 'Tandai awal loop (A)',
+    setB: 'Tandai akhir loop (B)',
+    loop: 'Loop',
+    autoRamp: 'Auto Ramp',
+    rampStepLabel: 'Kenaikan tempo otomatis',
+    metronome: 'Metronom',
+    pressLabel: 'Tekan',
+    hitsLabel: 'hit',
+    passesLabel: 'Putaran',
+    resetStats: 'Reset statistik latihan',
+    judgments: {
+      perfect: 'Tepat',
+      early: 'Terlalu Cepat',
+      late: 'Terlambat',
+    },
   },
   input: {
     midiLabel: 'MIDI',

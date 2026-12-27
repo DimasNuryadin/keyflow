@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { InputToolbar } from '@/components/studio/input-toolbar';
 import { PianoKeyboard } from '@/components/studio/piano-keyboard';
+import { PracticeBar } from '@/components/studio/practice-bar';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
 import { TransportBar } from '@/components/studio/transport-bar';
@@ -22,20 +23,20 @@ const ROADMAP_ITEMS = [
   { key: 's2', done: true },
   { key: 's3', done: true },
   { key: 's4', done: true },
-  { key: 's5', done: false },
+  { key: 's5', done: true },
   { key: 's6', done: false },
   { key: 's7', done: false },
 ] as const;
 
 /**
- * Keyflow studio workspace integrating MIDI transport, high-FPS elemental
- * Canvas visualizer, interactive piano, song library, themes, and roadmap.
+ * Keyflow studio workspace integrating MIDI transport, practice controls,
+ * high-FPS elemental visualizer, interactive piano, song library, and themes.
  */
 export function WorkspacePreview() {
   const { t } = useI18n();
   const { settings, activePreset, activeAccentColor } = useTheme();
-  const input = usePianoInput();
   const player = useMidiPlayer();
+  const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
 
   const [rangeId, setRangeId] = useState<KeyboardRangeId>('61');
   const [labelMode, setLabelMode] = useState<KeyLabelMode>('cOnly');
@@ -124,11 +125,41 @@ export function WorkspacePreview() {
         duration={player.song.duration}
         playbackRate={player.playbackRate}
         reverbMix={player.reverbMix}
+        loopEnabled={player.loopEnabled}
+        loopStart={player.loopStart}
+        loopEnd={player.loopEnd}
         onTogglePlay={player.togglePlay}
         onStop={player.stop}
         onSeek={player.seek}
         onChangeRate={player.setPlaybackRate}
         onChangeReverb={player.setReverbMix}
+      />
+
+      {/* Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Metronome) */}
+      <PracticeBar
+        waitModeEnabled={player.waitModeEnabled}
+        waitingNotes={player.waitingNotes}
+        onToggleWaitMode={player.toggleWaitMode}
+        loopEnabled={player.loopEnabled}
+        loopStart={player.loopStart}
+        loopEnd={player.loopEnd}
+        onSetLoopA={player.setLoopPointA}
+        onSetLoopB={player.setLoopPointB}
+        onToggleLoop={player.toggleLoop}
+        onClearLoop={player.clearLoop}
+        autoRampEnabled={player.autoRampEnabled}
+        rampStep={player.rampStep}
+        loopPassCount={player.loopPassCount}
+        onToggleAutoRamp={player.toggleAutoRamp}
+        onChangeRampStep={player.setRampStep}
+        metronomeEnabled={player.metronomeEnabled}
+        currentBeat={player.currentBeat}
+        beatsPerBar={player.song.timeSignature[0]}
+        onToggleMetronome={player.toggleMetronome}
+        accuracyPct={player.accuracyPct}
+        hitCount={player.hitCount}
+        lastJudgment={player.lastJudgment}
+        onResetStats={player.resetPracticeStats}
       />
 
       {/* Visualizer Stage + Interactive Piano Dock */}
@@ -179,6 +210,7 @@ export function WorkspacePreview() {
             startNote={rangePreset.startNote}
             endNote={rangePreset.endNote}
             activeNotes={combinedActiveNotes}
+            targetNotes={player.waitingNotes}
             labelMode={labelMode}
             baseOctave={input.baseOctave}
             accentColor={activeAccentColor}
