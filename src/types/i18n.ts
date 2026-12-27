@@ -25,11 +25,8 @@ export interface Dictionary {
     headline: string;
     subtitle: string;
     stageLabel: string;
-    stagePlaceholderTitle: string;
-    stagePlaceholderHint: string;
-    midiStatusLabel: string;
-    midiDisconnected: string;
-    keyboardReady: string;
+    stageIdleHint: string;
+    stageActiveNotes: string;
     themeSectionTitle: string;
     themeSectionHint: string;
     colorModeLabel: string;
@@ -42,6 +39,39 @@ export interface Dictionary {
     keyboardDockHint: string;
     roadmapTitle: string;
     roadmapProgress: string;
+  };
+  input: {
+    midiLabel: string;
+    midiEnable: string;
+    midiAllDevices: string;
+    midiStatus: {
+      unsupported: string;
+      idle: string;
+      requesting: string;
+      denied: string;
+      connected: string;
+      noDevices: string;
+    };
+    rangeLabel: string;
+    octaveLabel: string;
+    labelsLabel: string;
+    labelModes: {
+      cOnly: string;
+      all: string;
+      qwerty: string;
+      off: string;
+    };
+    soundOn: string;
+    soundOff: string;
+    sustainOn: string;
+    sustainOff: string;
+    velocityShort: string;
+    sourceLabels: {
+      mouse: string;
+      keyboard: string;
+      midi: string;
+    };
+    shortcutTip: string;
   };
   themes: {
     electric: { name: string; description: string; fxTag: string };

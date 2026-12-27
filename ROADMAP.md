@@ -8,7 +8,7 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 - [x] Initialize Git repository on `main`
 - [x] Add `.gitignore`, `README.md`, and `ROADMAP.md`
-- [x] Connect & push to GitHub remote (`DimasNuryadin/Keyflow`)
+- [x] Connect & push to GitHub remote (`DimasNuryadin/keyflow`)
 
 ## Stage 1 — Project Foundation
 
@@ -19,10 +19,11 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 2 — Interactive 88-Key Piano & Input Engine
 
-- [ ] Build responsive, realistic piano keyboard component (configurable 25 / 49 / 61 / 88 keys, zoom & scroll)
-- [ ] Add **Computer Keyboard Mapping** (play notes with QWERTY rows, octave shift, sustain key)
-- [ ] Add **Mouse / Touch** glissando & multi-key input
-- [ ] Integrate **Web MIDI API** (auto-detect USB/Bluetooth MIDI keyboards, device selector, live status badge, velocity & sustain pedal CC64)
+- [x] Build responsive, realistic piano keyboard component (configurable 25 / 49 / 61 / 88 keys, scroll)
+- [x] Add **Computer Keyboard Mapping** (play notes with QWERTY rows, octave shift, Space sustain)
+- [x] Add **Mouse / Touch** glissando & multi-key input
+- [x] Integrate **Web MIDI API** (auto-detect USB/Bluetooth MIDI keyboards, device selector, live status badge, velocity & sustain pedal CC64)
+- [x] Add lightweight Web Audio preview synth for immediate feedback (muteable)
 
 ## Stage 3 — MIDI Parser & Audio Engine
 

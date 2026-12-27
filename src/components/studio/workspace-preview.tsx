@@ -1,25 +1,25 @@
 'use client';
 
-import { CheckCircle2, Circle, Keyboard, Usb } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, Circle } from 'lucide-react';
+import { InputToolbar } from '@/components/studio/input-toolbar';
+import { PianoKeyboard } from '@/components/studio/piano-keyboard';
 import { ThemeSelector } from '@/components/studio/theme-selector';
+import { usePianoInput } from '@/hooks/use-piano-input';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
+import {
+  KEYBOARD_RANGE_PRESETS,
+  getNoteCenterPercent,
+  midiToNoteName,
+} from '@/lib/music';
 import { useTheme } from '@/themes/provider';
-
-const WHITE_KEY_COUNT = 28;
-const BLACK_KEY_PATTERN = new Set([1, 2, 4, 5, 6]);
-const SAMPLE_NOTE_COLUMNS = [
-  { left: '18%', top: '18%', height: '24%', hand: 'left' as const },
-  { left: '25%', top: '42%', height: '16%', hand: 'left' as const },
-  { left: '54%', top: '14%', height: '30%', hand: 'right' as const },
-  { left: '61%', top: '34%', height: '20%', hand: 'right' as const },
-  { left: '68%', top: '52%', height: '18%', hand: 'right' as const },
-];
+import type { KeyLabelMode, KeyboardRangeId } from '@/types/midi';
 
 const ROADMAP_ITEMS = [
   { key: 's0', done: true },
   { key: 's1', done: true },
-  { key: 's2', done: false },
+  { key: 's2', done: true },
   { key: 's3', done: false },
   { key: 's4', done: false },
   { key: 's5', done: false },
@@ -28,49 +28,70 @@ const ROADMAP_ITEMS = [
 ] as const;
 
 /**
- * Stage 1 studio shell showing the live elemental theme preview,
- * placeholder visualizer/piano dock, and clean build roadmap.
+ * Interactive Keyflow studio shell combining live visualizer stage,
+ * input controls (Web MIDI / QWERTY / pointer), elemental themes, and roadmap.
  */
 export function WorkspacePreview() {
   const { t } = useI18n();
   const { settings, activePreset, activeAccentColor } = useTheme();
-  const themeCopy = t.themes[settings.themeId];
+  const input = usePianoInput();
 
-  const getNoteColor = (hand: 'left' | 'right') => {
+  const [rangeId, setRangeId] = useState<KeyboardRangeId>('61');
+  const [labelMode, setLabelMode] = useState<KeyLabelMode>('qwerty');
+
+  const themeCopy = t.themes[settings.themeId];
+  const rangePreset = KEYBOARD_RANGE_PRESETS[rangeId];
+
+  const activeNoteEntries = useMemo(
+    () => Array.from(input.activeNotes.values()).sort((a, b) => a.note - b.note),
+    [input.activeNotes],
+  );
+
+  const getNoteColor = (note: number, velocity: number) => {
     if (settings.colorMode === 'handSplit') {
-      return hand === 'left' ? settings.leftHandColor : settings.rightHandColor;
+      return note < 60 ? settings.leftHandColor : settings.rightHandColor;
+    }
+    if (settings.colorMode === 'velocity') {
+      return velocity > 0.72 ? activePreset.secondaryColor : activeAccentColor;
     }
     return activeAccentColor;
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-[11px] font-medium tracking-[0.18em] text-zinc-500 uppercase">
-            {t.studio.eyebrow}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-            {t.studio.headline}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-            {t.studio.subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#11141a] px-2.5 py-1.5 font-mono text-[11px] text-zinc-400">
-            <Usb className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-            {t.studio.midiDisconnected}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#11141a] px-2.5 py-1.5 font-mono text-[11px] text-zinc-400">
-            <Keyboard className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-            {t.studio.keyboardReady}
-          </span>
-        </div>
+      <div className="flex flex-col gap-2">
+        <p className="font-mono text-[11px] font-medium tracking-[0.18em] text-zinc-500 uppercase">
+          {t.studio.eyebrow}
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+          {t.studio.headline}
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">
+          {t.studio.subtitle}
+        </p>
       </div>
 
-      {/* Visualizer + Piano Dock Shell Preview */}
+      {/* Input & Device Toolbar */}
+      <InputToolbar
+        midiStatus={input.midi.status}
+        midiDevices={input.midi.devices}
+        selectedDeviceId={input.midi.selectedDeviceId}
+        onSelectDevice={input.midi.setSelectedDeviceId}
+        onEnableMidi={() => void input.midi.enableMidi()}
+        rangeId={rangeId}
+        onChangeRange={setRangeId}
+        baseOctave={input.baseOctave}
+        onShiftOctave={input.shiftOctave}
+        labelMode={labelMode}
+        onChangeLabelMode={setLabelMode}
+        soundEnabled={input.soundEnabled}
+        onToggleSound={() => input.setSoundEnabled((prev) => !prev)}
+        sustainActive={input.sustainActive}
+        onToggleSustain={() => input.setSustain(!input.sustainActive)}
+        lastNote={input.lastNote}
+      />
+
+      {/* Visualizer Stage + Interactive Piano Dock */}
       <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#07080a]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#11141a]/80 px-4 py-2.5">
           <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
@@ -90,60 +111,84 @@ export function WorkspacePreview() {
           </div>
         </div>
 
-        {/* Dark falling-note stage preview */}
-        <div className="relative h-56 overflow-hidden bg-[#050608] sm:h-64">
+        {/* Live light-beam stage reacting to pressed keys */}
+        <div className="relative h-52 overflow-hidden bg-[#050608] sm:h-60">
           {/* Subtle octave grid lines */}
           <div
-            className="pointer-events-none absolute inset-0 opacity-20"
+            className="pointer-events-none absolute inset-0 opacity-15"
             style={{
               backgroundImage:
-                'linear-gradient(to right, rgba(255,255,255,0.16) 1px, transparent 1px)',
+                'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px)',
               backgroundSize: '14.285% 100%',
             }}
             aria-hidden="true"
           />
 
-          {/* Sample translucent falling note bars */}
+          {/* Live vertical glow beams aligned to pressed keys */}
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {SAMPLE_NOTE_COLUMNS.map((note, idx) => {
-              const color = getNoteColor(note.hand);
+            {activeNoteEntries.map((entry) => {
+              const centerPct = getNoteCenterPercent(
+                entry.note,
+                rangePreset.startNote,
+                rangePreset.endNote,
+              );
+              if (centerPct === null) return null;
+              const color = getNoteColor(entry.note, entry.velocity);
+              const heightPct = Math.round(35 + entry.velocity * 60);
+
               return (
                 <div
-                  key={idx}
-                  className="absolute w-3 rounded-[4px] border border-white/30 transition-all duration-300 sm:w-4"
+                  key={entry.note}
+                  className="absolute bottom-0 w-4 -translate-x-1/2 rounded-t-[4px] border-x border-t border-white/25 transition-all duration-75"
                   style={{
-                    left: note.left,
-                    top: note.top,
-                    height: note.height,
-                    background: `linear-gradient(to bottom, ${color}cc, ${color}44)`,
-                    boxShadow: activePreset.hasParticles
-                      ? `0 0 18px ${color}88`
-                      : `0 0 0 transparent`,
+                    left: `${centerPct}%`,
+                    height: `${heightPct}%`,
+                    opacity: entry.sustained ? 0.55 : 0.95,
+                    background: `linear-gradient(to top, ${color}dd, ${color}44 65%, transparent)`,
+                    boxShadow: activePreset.hasParticles ? `0 0 24px ${color}88` : 'none',
                   }}
                 />
               );
             })}
           </div>
 
-          {/* Ambient glow above hit-line */}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 transition-all duration-300"
-            style={{
-              background: activePreset.hasParticles
-                ? `radial-gradient(ellipse 65% 80% at 50% 100%, ${activeAccentColor}44, transparent 70%)`
-                : 'none',
-            }}
-            aria-hidden="true"
-          />
+          {/* Sustain pedal aura ribbon */}
+          {input.sustainActive ? (
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-14 transition-opacity duration-150"
+              style={{
+                background: `linear-gradient(to top, ${activeAccentColor}33, transparent)`,
+              }}
+              aria-hidden="true"
+            />
+          ) : null}
 
-          {/* Center caption */}
-          <div className="relative flex h-full flex-col items-center justify-center px-6 text-center">
-            <span className="rounded-md border border-white/[0.1] bg-[#090b0e]/85 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-200 backdrop-blur-sm">
-              {t.studio.stagePlaceholderTitle}
-            </span>
-            <p className="mt-2 max-w-md text-xs text-zinc-400">
-              {t.studio.stagePlaceholderHint}
-            </p>
+          {/* Center telemetry / idle guidance */}
+          <div className="pointer-events-none relative flex h-full flex-col items-center justify-center px-6 text-center">
+            {activeNoteEntries.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <span className="mr-1 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
+                  {t.studio.stageActiveNotes}
+                </span>
+                {activeNoteEntries.map((entry) => (
+                  <span
+                    key={entry.note}
+                    className={cn(
+                      'rounded-md border px-2 py-0.5 font-mono text-xs font-medium backdrop-blur-sm',
+                      entry.sustained
+                        ? 'border-white/[0.12] bg-[#090b0e]/70 text-zinc-300'
+                        : 'border-white/[0.22] bg-[#090b0e]/90 text-zinc-100',
+                    )}
+                  >
+                    {midiToNoteName(entry.note)}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="rounded-md border border-white/[0.08] bg-[#090b0e]/85 px-3 py-1.5 font-mono text-[11px] text-zinc-400 backdrop-blur-sm">
+                {t.studio.stageIdleHint}
+              </span>
+            )}
           </div>
 
           {/* Elemental Hit-Line */}
@@ -159,41 +204,28 @@ export function WorkspacePreview() {
           />
         </div>
 
-        {/* Keyboard silhouette dock */}
-        <div className="relative bg-[#090b0e] px-2 pt-0 pb-2">
-          <div className="relative flex h-20 w-full gap-[1px] overflow-hidden rounded-b-lg sm:h-24">
-            {Array.from({ length: WHITE_KEY_COUNT }).map((_, index) => {
-              const degree = index % 7;
-              const isHighlighted = index === 10 || index === 15;
-              const hasBlackAfter = BLACK_KEY_PATTERN.has(degree);
-
-              return (
-                <div
-                  key={index}
-                  className="relative flex-1 rounded-b-[3px] bg-gradient-to-b from-zinc-200 to-zinc-50 transition-colors"
-                  style={
-                    isHighlighted
-                      ? {
-                          boxShadow: `inset 0 8px 18px -4px ${activeAccentColor}`,
-                        }
-                      : undefined
-                  }
-                >
-                  {hasBlackAfter && index < WHITE_KEY_COUNT - 1 ? (
-                    <span
-                      className="pointer-events-none absolute top-0 -right-[32%] z-10 h-[60%] w-[64%] rounded-b-[3px] bg-gradient-to-b from-zinc-800 to-zinc-950 shadow-md"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-2">
+        {/* Interactive Piano Keyboard */}
+        <div className="bg-[#090b0e] px-2 pt-0 pb-2">
+          <PianoKeyboard
+            startNote={rangePreset.startNote}
+            endNote={rangePreset.endNote}
+            activeNotes={input.activeNotes}
+            labelMode={labelMode}
+            baseOctave={input.baseOctave}
+            accentColor={activeAccentColor}
+            secondaryColor={activePreset.secondaryColor}
+            leftHandColor={settings.leftHandColor}
+            rightHandColor={settings.rightHandColor}
+            colorMode={settings.colorMode}
+            hasGlow={activePreset.hasParticles}
+            onPressNote={input.pressNote}
+            onReleaseNote={input.releaseNote}
+          />
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-2">
             <span className="font-mono text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-              {t.studio.keyboardDockLabel}
+              {t.studio.keyboardDockLabel} · {rangeId}
             </span>
-            <span className="text-[11px] text-zinc-500">{t.studio.keyboardDockHint}</span>
+            <span className="text-[11px] text-zinc-500">{t.input.shortcutTip}</span>
           </div>
         </div>
       </section>

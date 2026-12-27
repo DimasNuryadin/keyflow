@@ -5,7 +5,7 @@ import { LOCALE_OPTIONS } from '@/i18n';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 
-const GITHUB_REPO_URL = 'https://github.com/DimasNuryadin/Keyflow';
+const GITHUB_REPO_URL = 'https://github.com/DimasNuryadin/keyflow';
 
 /**
  * Top studio header bar with Keyflow mark, stage indicator, and i18n switcher.
