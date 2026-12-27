@@ -1,0 +1,68 @@
+/**
+ * Supported UI locales in Keyflow.
+ * Add new locale codes here and create a matching file in `src/i18n/dictionaries/`.
+ */
+export type Locale = 'id' | 'en';
+
+export interface LocaleOption {
+  code: Locale;
+  label: string;
+  nativeName: string;
+}
+
+export interface Dictionary {
+  meta: {
+    title: string;
+    description: string;
+  };
+  header: {
+    stageBadge: string;
+    repoLink: string;
+    languageLabel: string;
+  };
+  studio: {
+    eyebrow: string;
+    headline: string;
+    subtitle: string;
+    stageLabel: string;
+    stagePlaceholderTitle: string;
+    stagePlaceholderHint: string;
+    midiStatusLabel: string;
+    midiDisconnected: string;
+    keyboardReady: string;
+    themeSectionTitle: string;
+    themeSectionHint: string;
+    colorModeLabel: string;
+    customColorLabel: string;
+    handLeftLabel: string;
+    handRightLabel: string;
+    previewHitLineLabel: string;
+    previewFxLabel: string;
+    keyboardDockLabel: string;
+    keyboardDockHint: string;
+    roadmapTitle: string;
+    roadmapProgress: string;
+  };
+  themes: {
+    electric: { name: string; description: string; fxTag: string };
+    fire: { name: string; description: string; fxTag: string };
+    frost: { name: string; description: string; fxTag: string };
+    nebula: { name: string; description: string; fxTag: string };
+    clean: { name: string; description: string; fxTag: string };
+  };
+  colorModes: {
+    mono: string;
+    handSplit: string;
+    velocity: string;
+  };
+  stages: {
+    s0: string;
+    s1: string;
+    s2: string;
+    s3: string;
+    s4: string;
+    s5: string;
+    s6: string;
+    s7: string;
+  };
+}

@@ -5,29 +5,34 @@ Every completed stage is verified locally, then committed and pushed as a milest
 ---
 
 ## Stage 0 — Repository Setup
+
 - [x] Initialize Git repository on `main`
 - [x] Add `.gitignore`, `README.md`, and `ROADMAP.md`
-- [ ] Connect & push to GitHub remote (`DimasNuryadin/Keyflow`)
+- [x] Connect & push to GitHub remote (`DimasNuryadin/Keyflow`)
 
 ## Stage 1 — Project Foundation
-- [ ] Scaffold **Next.js (App Router)** with TypeScript & Tailwind CSS
-- [ ] Set up clean dark studio layout & anti-slop design tokens
-- [ ] Configure multi-language (`id` / `en`) switcher and typed translation dictionaries
-- [ ] Set up ESLint / formatting checks
+
+- [x] Scaffold **Next.js (App Router)** with TypeScript & Tailwind CSS
+- [x] Set up clean dark studio layout & anti-slop design tokens
+- [x] Configure multi-language (`id` / `en`) switcher and typed translation dictionaries
+- [x] Set up ESLint, Prettier, EditorConfig & `CONTRIBUTING.md` standards
 
 ## Stage 2 — Interactive 88-Key Piano & Input Engine
+
 - [ ] Build responsive, realistic piano keyboard component (configurable 25 / 49 / 61 / 88 keys, zoom & scroll)
 - [ ] Add **Computer Keyboard Mapping** (play notes with QWERTY rows, octave shift, sustain key)
 - [ ] Add **Mouse / Touch** glissando & multi-key input
 - [ ] Integrate **Web MIDI API** (auto-detect USB/Bluetooth MIDI keyboards, device selector, live status badge, velocity & sustain pedal CC64)
 
 ## Stage 3 — MIDI Parser & Audio Engine
+
 - [ ] Drag-and-drop `.mid` / `.midi` file importer with track inspection
 - [ ] Bundle lightweight sample/demo MIDI tracks (including a dense virtuoso demo for stress-testing FX)
 - [ ] Build Web Audio piano engine (polyphonic, velocity-sensitive, ADSR + subtle hall reverb, SoundFont `.sf2` upgrade path)
 - [ ] Accurate transport clock synchronized with audio scheduling
 
 ## Stage 4 — GPU Visualizer Engine & Elemental Theme System
+
 - [ ] High-FPS falling notes renderer (adaptive effect scaling for dense MIDI passages)
 - [ ] Translucent/glass note bars with inner highlights and rim glow
 - [ ] Volumetric light spill onto active and neighboring piano keys
@@ -41,15 +46,17 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [ ] **Color Modes**: Custom Single Color (mono cinematic), Left/Right Hand Split, Velocity Heatmap, Track Color
 
 ## Stage 5 — Practice & Playback Controls
+
 - [ ] Play / Pause / Restart / Timeline scrubber with note density preview
 - [ ] Speed control (`0.25×` – `2.0×`) without pitch distortion
 - [ ] **A-B Smart Loop** by time or measure
 - [ ] **Wait Mode** (freezes song until user hits target key(s) via MIDI or computer keyboard)
 - [ ] **Auto-Tempo Ramp** (steps up BPM on clean loop passes)
 - [ ] Left / Right hand mute & practice isolation
-- [ ] Visual & audio metronome + timing feedback (*Early / Perfect / Late*)
+- [ ] Visual & audio metronome + timing feedback (_Early / Perfect / Late_)
 
 ## Stage 6 — Music Learning & Practice Analytics
+
 - [ ] Live **Chord & Scale Detector** (shows chord name, inversion, intervals)
 - [ ] Interactive **Circle of Fifths** overlay reacting to playback
 - [ ] **Error Heatmap** per measure & note accuracy breakdown
@@ -57,6 +64,7 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [ ] Daily drills: scales, arpeggios, intervals, ear training
 
 ## Stage 7 — Sheet Music Sync & Creator Tools
+
 - [ ] Synchronized **Falling Notes + Sheet Music** split view (MusicXML / MIDI)
 - [ ] Manual fingering editor (`1–5`) and smarter auto-fingering suggestions
 - [ ] Optional **WebGL/Canvas Video Export** for sharing covers (YouTube / TikTok / Reels)

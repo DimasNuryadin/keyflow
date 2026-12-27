@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+:root {
+  --bg-canvas: #090b0e;
+  --bg-surface: #11141a;
+  --bg-surface-elevated: #181c24;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-highlight: rgba(255, 255, 255, 0.14);
+
+  /* Active elemental theme tokens (updated dynamically by ThemeProvider) */
+  --kf-accent: #ef4444;
+  --kf-accent-secondary: #f59e0b;
+  --kf-glow: rgba(239, 68, 68, 0.6);
+  --kf-smoke: rgba(251, 146, 60, 0.16);
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-elevated: var(--bg-surface-elevated);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: #f4f4f5;
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,6 +1,6 @@
 # Keyflow
 
-Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web app — built with **Next.js (App Router + TypeScript)** and inspired by *Synthesia*, upgraded with cinematic elemental effects, structured music theory tools, and real practice analytics.
+Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web app — built with **Next.js (App Router + TypeScript)** and inspired by _Synthesia_, upgraded with cinematic elemental effects, structured music theory tools, and real practice analytics.
 
 > **Why Keyflow?**
 > Synthesia is a reliable offline MIDI player, yet users have long asked for better visuals, active updates, audio customization, practice analytics, and real music-learning guidance. Keyflow brings all of that together in the browser with optional physical MIDI keyboard support.
@@ -8,7 +8,7 @@ Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web
 ## Planned Highlights
 
 - **Elemental Visual Engine (GPU / WebGL2)**
-  - Glass/neon falling note bars, volumetric light spill on realistic 3D-shaded keys, and adaptive effect scaling (stays smooth even on *Rush E*-density MIDI files).
+  - Glass/neon falling note bars, volumetric light spill on realistic 3D-shaded keys, and adaptive effect scaling (stays smooth even on _Rush E_-density MIDI files).
   - Switchable FX Themes & Custom Colors:
     - **Electric / Plasma** (crackling lightning hit-line & bright sparks)
     - **Fire / Inferno** (rising flames, glowing embers & heat smoke)
@@ -23,7 +23,7 @@ Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web
   - **Computer Keyboard Mapping** & clickable/touchable 88-key piano so anyone can play and test without physical hardware.
 - **Interactive Practice Tools**
   - Play / Pause, speed control (0.25x – 2.0x), A-B Smart Loop, **Wait Mode** (pauses until you hit the right keys), and Auto-Tempo Ramp.
-  - Metronome (audio + visual) and timing feedback (*Early / Perfect / Late*).
+  - Metronome (audio + visual) and timing feedback (_Early / Perfect / Late_).
 - **Music Learning & Analytics (Post-MVP Phases)**
   - Synchronized **Falling Notes + Sheet Music** view (MusicXML & MIDI).
   - Live **Chord & Scale Detector** and interactive **Circle of Fifths**.
@@ -33,20 +33,39 @@ Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web
 - **Multi-Language (i18n)**
   - Indonesian (`id`) and English (`en`) out of the box, structured for easy expansion.
 
+## Getting Started
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### Quality Checks
+
+```bash
+npm run check        # Runs typecheck + lint + prettier check
+npm run format       # Auto-formats files with Prettier + Tailwind sorting
+npm run build        # Production Next.js build
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for folder structure and coding standards.
+
 ## Development Stages
 
 See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage ends with a clean Git commit and push.
 
-| Stage | Milestone | Status |
-|---|---|---|
-| Stage 0 | Repository setup, roadmap & conventions | ✅ Done |
-| Stage 1 | Next.js + TypeScript + Tailwind + i18n (`id`/`en`) foundation | ⏳ Pending |
-| Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input | ⏳ Pending |
-| Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs | ⏳ Pending |
-| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | ⏳ Pending |
-| Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome) | ⏳ Pending |
-| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap) | ⏳ Pending |
-| Stage 7 | Sheet Music Sync (MusicXML) & Export / Polish | ⏳ Pending |
+| Stage   | Milestone                                                                              | Status  |
+| ------- | -------------------------------------------------------------------------------------- | ------- |
+| Stage 0 | Repository setup, roadmap & GitHub remote                                              | Done    |
+| Stage 1 | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done    |
+| Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Pending |
+| Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Pending |
+| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Pending |
+| Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Pending |
+| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Pending |
+| Stage 7 | Sheet Music Sync (MusicXML) & Export / Polish                                          | Pending |
 
 ## Tech Stack (Planned)
 
