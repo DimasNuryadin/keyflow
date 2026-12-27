@@ -77,4 +77,4 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 
 ## License
 
-TBD
+MIT — see [LICENSE](./LICENSE).
