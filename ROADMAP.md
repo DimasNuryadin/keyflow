@@ -27,10 +27,10 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 3 — MIDI Parser & Audio Engine
 
-- [ ] Drag-and-drop `.mid` / `.midi` file importer with track inspection
-- [ ] Bundle lightweight sample/demo MIDI tracks (including a dense virtuoso demo for stress-testing FX)
-- [ ] Build Web Audio piano engine (polyphonic, velocity-sensitive, ADSR + subtle hall reverb, SoundFont `.sf2` upgrade path)
-- [ ] Accurate transport clock synchronized with audio scheduling
+- [x] Drag-and-drop `.mid` / `.midi` file importer with track inspection (zero-dependency SMF Format 0 & 1 parser)
+- [x] Bundle lightweight sample/demo MIDI tracks (including a dense virtuoso demo for stress-testing FX)
+- [x] Build Web Audio piano engine (polyphonic, velocity-sensitive, hammer transient, procedural hall reverb & limiter)
+- [x] Accurate transport clock synchronized with audio scheduling, speed presets & hand/track mute
 
 ## Stage 4 — GPU Visualizer Engine & Elemental Theme System
 

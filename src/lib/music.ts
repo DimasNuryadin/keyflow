@@ -105,6 +105,16 @@ export function buildPianoKeys(
 }
 
 /**
+ * Formats seconds into compact `MM:SS` timecode for transport readouts.
+ */
+export function formatTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
  * Computes the horizontal center percentage (0–100) for a note within a key range.
  * Shared by the Stage 2 visualizer light columns and future Stage 4 WebGL renderer.
  */

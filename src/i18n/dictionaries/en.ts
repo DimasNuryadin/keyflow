@@ -7,7 +7,7 @@ export const en: Dictionary = {
       'GPU-accelerated MIDI piano visualizer with elemental FX themes, Web MIDI support, and structured music learning tools.',
   },
   header: {
-    stageBadge: 'Stage 2 · Input Engine',
+    stageBadge: 'Stage 3 · MIDI & Audio',
     repoLink: 'GitHub',
     languageLabel: 'Language',
   },
@@ -15,9 +15,9 @@ export const en: Dictionary = {
     eyebrow: 'KEYFLOW STUDIO',
     headline: 'Practice piano with cinematic clarity.',
     subtitle:
-      'Play live using your mouse, QWERTY keyboard, or a physical MIDI keyboard. Falling MIDI tracks and elemental shaders arrive in Stages 3–4.',
+      'Drop any .mid file or pick a built-in demo song. Powered by a polyphonic Web Audio piano engine with hall reverb, Web MIDI, and QWERTY input.',
     stageLabel: 'VISUALIZER STAGE',
-    stageIdleHint: 'Press any piano key or try Z–M / Q–P on your keyboard.',
+    stageIdleHint: 'Press Play above, drop a .mid file, or play live on the piano below.',
     stageActiveNotes: 'Active',
     themeSectionTitle: 'Elemental FX Theme',
     themeSectionHint:
@@ -31,7 +31,23 @@ export const en: Dictionary = {
     keyboardDockLabel: 'INTERACTIVE PIANO',
     keyboardDockHint: 'Click/drag keys for glissando · Hold Space for sustain',
     roadmapTitle: 'Build Stages',
-    roadmapProgress: '3 / 8 completed',
+    roadmapProgress: '4 / 8 completed',
+  },
+  library: {
+    title: 'Demo Songs',
+    importTitle: 'Import MIDI File',
+    importHint: 'Drop or click · .mid / .midi',
+    handsLabel: 'Hands',
+    tracksLabel: 'Tracks',
+    notesLabel: 'notes',
+  },
+  transport: {
+    play: 'Play',
+    pause: 'Pause',
+    restart: 'Restart',
+    timeline: 'Playback timeline',
+    speedLabel: 'Speed',
+    reverbLabel: 'Reverb',
   },
   input: {
     midiLabel: 'MIDI',
@@ -63,8 +79,9 @@ export const en: Dictionary = {
       mouse: 'Pointer',
       keyboard: 'QWERTY',
       midi: 'MIDI',
+      playback: 'MIDI File',
     },
-    shortcutTip: 'Tip: ← / → shifts QWERTY octave · Space holds sustain pedal',
+    shortcutTip: 'Tip: ← / → shifts QWERTY octave · Drag keys for glissando',
   },
   themes: {
     electric: {

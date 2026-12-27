@@ -40,6 +40,22 @@ export interface Dictionary {
     roadmapTitle: string;
     roadmapProgress: string;
   };
+  library: {
+    title: string;
+    importTitle: string;
+    importHint: string;
+    handsLabel: string;
+    tracksLabel: string;
+    notesLabel: string;
+  };
+  transport: {
+    play: string;
+    pause: string;
+    restart: string;
+    timeline: string;
+    speedLabel: string;
+    reverbLabel: string;
+  };
   input: {
     midiLabel: string;
     midiEnable: string;
@@ -70,6 +86,7 @@ export interface Dictionary {
       mouse: string;
       keyboard: string;
       midi: string;
+      playback: string;
     };
     shortcutTip: string;
   };

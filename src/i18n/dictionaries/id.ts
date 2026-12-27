@@ -7,7 +7,7 @@ export const id: Dictionary = {
       'Aplikasi visualizer piano MIDI berbasis GPU dengan tema efek elemental, dukungan Web MIDI, dan fitur belajar musik interaktif.',
   },
   header: {
-    stageBadge: 'Tahap 2 · Engine Input',
+    stageBadge: 'Tahap 3 · MIDI & Audio',
     repoLink: 'GitHub',
     languageLabel: 'Bahasa',
   },
@@ -15,9 +15,9 @@ export const id: Dictionary = {
     eyebrow: 'KEYFLOW STUDIO',
     headline: 'Latihan piano dengan visual sinematik dan jernih.',
     subtitle:
-      'Main langsung pakai mouse, keyboard QWERTY, atau keyboard MIDI fisik. Pemutar file MIDI dan shader efek elemental hadir di Tahap 3–4.',
+      'Masukkan file .mid apa pun atau pilih lagu demo bawaan. Ditenagai audio piano polifonik Web Audio dengan reverb aula, Web MIDI, dan keyboard QWERTY.',
     stageLabel: 'PANGGUNG VISUALIZER',
-    stageIdleHint: 'Tekan tuts piano di bawah atau coba tombol Z–M / Q–P di keyboard.',
+    stageIdleHint: 'Tekan Putar di atas, drop file .mid, atau mainkan tuts di bawah.',
     stageActiveNotes: 'Aktif',
     themeSectionTitle: 'Tema Efek Elemental',
     themeSectionHint:
@@ -31,7 +31,23 @@ export const id: Dictionary = {
     keyboardDockLabel: 'PIANO INTERAKTIF',
     keyboardDockHint: 'Klik/geser tuts untuk glissando · Tahan Spasi untuk sustain',
     roadmapTitle: 'Tahapan Pengembangan',
-    roadmapProgress: '3 / 8 selesai',
+    roadmapProgress: '4 / 8 selesai',
+  },
+  library: {
+    title: 'Lagu Demo',
+    importTitle: 'Import File MIDI',
+    importHint: 'Drop atau klik · .mid / .midi',
+    handsLabel: 'Tangan',
+    tracksLabel: 'Track',
+    notesLabel: 'not',
+  },
+  transport: {
+    play: 'Putar',
+    pause: 'Jeda',
+    restart: 'Ulang',
+    timeline: 'Timeline pemutaran',
+    speedLabel: 'Kecepatan',
+    reverbLabel: 'Reverb',
   },
   input: {
     midiLabel: 'MIDI',
@@ -63,8 +79,9 @@ export const id: Dictionary = {
       mouse: 'Pointer',
       keyboard: 'QWERTY',
       midi: 'MIDI',
+      playback: 'File MIDI',
     },
-    shortcutTip: 'Tips: ← / → ubah oktaf QWERTY · Spasi tahan pedal sustain',
+    shortcutTip: 'Tips: ← / → ubah oktaf QWERTY · Geser tuts untuk glissando',
   },
   themes: {
     electric: {

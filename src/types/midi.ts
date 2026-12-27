@@ -1,5 +1,5 @@
 /**
- * Core MIDI domain types shared across input, audio, and visualizer stages.
+ * Core MIDI domain types shared across input, audio, parser, and visualizer stages.
  */
 export type HandAssignment = 'left' | 'right' | 'unknown';
 
@@ -27,6 +27,44 @@ export interface MidiNoteEvent {
   trackIndex: number;
 }
 
+export interface MidiSustainEvent {
+  /** Timestamp in seconds from track beginning. */
+  time: number;
+  /** True when sustain pedal (CC64) is pressed (>= 64). */
+  active: boolean;
+}
+
+export interface TempoChange {
+  tick: number;
+  /** Microseconds per quarter note (SMF standard). */
+  microsecondsPerBeat: number;
+  bpm: number;
+  time: number;
+}
+
+export interface MidiTrackInfo {
+  index: number;
+  name: string;
+  noteCount: number;
+  minNote: number;
+  maxNote: number;
+  defaultHand: HandAssignment;
+}
+
+export interface MidiSong {
+  id: string;
+  title: string;
+  composer: string;
+  duration: number;
+  bpm: number;
+  ticksPerBeat: number;
+  timeSignature: [number, number];
+  tracks: MidiTrackInfo[];
+  notes: MidiNoteEvent[];
+  sustainEvents: MidiSustainEvent[];
+  isDemo: boolean;
+}
+
 export interface MidiDeviceInfo {
   id: string;
   name: string;
@@ -37,9 +75,10 @@ export interface MidiDeviceInfo {
 export interface ActiveNoteState {
   note: number;
   velocity: number;
-  source: InputSource;
+  source: InputSource | 'playback';
   /** True when the physical key is released but held by sustain pedal (CC64). */
   sustained: boolean;
+  hand?: HandAssignment;
   timestamp: number;
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PreviewSynth } from '@/lib/preview-synth';
+import { getPianoAudioEngine } from '@/lib/piano-engine';
 import {
   DEFAULT_BASE_OCTAVE,
   MAX_BASE_OCTAVE,
@@ -14,8 +14,7 @@ import type { ActiveNoteState, InputSource } from '@/types/midi';
 
 /**
  * Unifies mouse/touch, computer keyboard (QWERTY), and Web MIDI API input
- * into a single reactive piano state with sustain pedal (CC64 / Space) support
- * and optional Web Audio preview sound.
+ * into a single reactive piano state backed by the shared Keyflow audio engine.
  */
 export function usePianoInput() {
   const [activeNotes, setActiveNotes] = useState<Map<number, ActiveNoteState>>(
@@ -26,7 +25,6 @@ export function usePianoInput() {
   const [baseOctave, setBaseOctave] = useState(DEFAULT_BASE_OCTAVE);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  const synthRef = useRef<PreviewSynth | null>(null);
   const sustainRef = useRef(false);
   const pressedSourcesRef = useRef<Map<number, Set<InputSource>>>(new Map());
   const activeKeyCodesRef = useRef<Map<string, number>>(new Map());
@@ -37,17 +35,7 @@ export function usePianoInput() {
   }, [baseOctave]);
 
   useEffect(() => {
-    const synth = new PreviewSynth();
-    synthRef.current = synth;
-
-    return () => {
-      synth.stopAll();
-      synthRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    synthRef.current?.setEnabled(soundEnabled);
+    getPianoAudioEngine().setEnabled(soundEnabled);
   }, [soundEnabled]);
 
   const pressNote = useCallback((note: number, velocity: number, source: InputSource) => {
@@ -59,7 +47,7 @@ export function usePianoInput() {
     }
     sources.add(source);
 
-    synthRef.current?.noteOn(note, clampedVel);
+    getPianoAudioEngine().noteOn(note, clampedVel);
 
     const entry: ActiveNoteState = {
       note,
@@ -98,7 +86,7 @@ export function usePianoInput() {
       return;
     }
 
-    synthRef.current?.noteOff(note);
+    getPianoAudioEngine().noteOff(note);
     setActiveNotes((prev) => {
       if (!prev.has(note)) return prev;
       const next = new Map(prev);
@@ -118,7 +106,7 @@ export function usePianoInput() {
         for (const [note, entry] of next) {
           if (entry.sustained) {
             next.delete(note);
-            synthRef.current?.noteOff(note);
+            getPianoAudioEngine().noteOff(note);
             changed = true;
           }
         }
