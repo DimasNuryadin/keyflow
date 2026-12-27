@@ -70,4 +70,6 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] Synchronized **Falling Notes + Grand Staff Sheet Music** split view (Treble + Bass clef, toggleable)
 - [x] Manual fingering editor (`1–5`, click note to cycle) and smart auto-fingering suggestions
 - [x] Built-in **Canvas WebM Video Export** (`captureStream(60)` + `MediaRecorder`) for sharing covers
-- [ ] Optional future upgrades: MusicXML import, `.sf2` SoundFont loader & Tauri desktop packaging
+- [x] **Real Acoustic Grand Piano** — Yamaha C5 Salamander sampled piano (~1.5 MB progressive load with instant synthesis fallback)
+- [x] **MusicXML Importer** (`.xml` / `.musicxml`) supporting parts, multi-staff hand mapping, chords, rests, tempo, and tied notes
+- [ ] Optional future upgrades: custom `.sf2` SoundFont upload & Tauri desktop packaging

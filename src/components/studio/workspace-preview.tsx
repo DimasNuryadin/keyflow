@@ -427,8 +427,8 @@ export function WorkspacePreview() {
             <Upload className="h-8 w-8 text-[#e8e4dc]" aria-hidden="true" />
             <p className="mt-3 text-base font-medium tracking-tight text-[#e8e4dc]">
               {locale === 'id'
-                ? 'Lepaskan file .mid di sini'
-                : 'Drop your .mid file here'}
+                ? 'Lepaskan file .mid / .musicxml di sini'
+                : 'Drop your .mid / .musicxml file here'}
             </p>
             <p className="mt-1 text-xs text-[#858996]">
               {locale === 'id'
@@ -748,8 +748,8 @@ export function WorkspacePreview() {
                   </button>
                   <p className="text-xs text-[#858996]">
                     {locale === 'id'
-                      ? 'Drop file .mid langsung ke layar, atau mainkan tuts di bawah'
-                      : 'Drop any .mid file right onto the stage, or play the keys below'}
+                      ? 'Drop file .mid / .musicxml ke layar, atau mainkan tuts di bawah'
+                      : 'Drop any .mid / .musicxml file onto the stage, or play below'}
                   </p>
                   <div className="mt-1 hidden flex-wrap items-center justify-center gap-2 text-[11px] text-[#858996] sm:flex">
                     <span className="inline-flex items-center gap-1">
@@ -817,6 +817,18 @@ export function WorkspacePreview() {
               </option>
             ))}
           </select>
+
+          {player.voiceId === 'salamander' &&
+          player.samplerProgress.status === 'loading' ? (
+            <span className="hidden font-mono text-[10px] text-amber-300 sm:inline">
+              {Math.round(
+                (player.samplerProgress.loaded /
+                  Math.max(1, player.samplerProgress.total)) *
+                  100,
+              )}
+              %
+            </span>
+          ) : null}
 
           <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
           <span className="hidden shrink-0 font-mono text-[10px] tabular-nums sm:inline">
@@ -1120,6 +1132,7 @@ export function WorkspacePreview() {
                   onSelectDevice={input.midi.setSelectedDeviceId}
                   onEnableMidi={() => void input.midi.enableMidi()}
                   voiceId={player.voiceId}
+                  samplerProgress={player.samplerProgress}
                   onChangeVoice={player.setVoiceId}
                   rangeId={rangeId}
                   onChangeRange={setRangeId}

@@ -11,11 +11,13 @@ import {
 import { getDemoSongs } from '@/lib/demo-songs';
 import { findVisibleNoteRange } from '@/lib/midi-index';
 import { parseMidiFile } from '@/lib/midi-parser';
+import { parseMusicXml } from '@/lib/musicxml-parser';
 import {
   PIANO_VOICE_PRESETS,
   getPianoAudioEngine,
   type PianoVoiceId,
 } from '@/lib/piano-engine';
+import type { SamplerProgress } from '@/lib/salamander-sampler';
 import type {
   ActiveNoteState,
   HandAssignment,
@@ -59,6 +61,11 @@ export function useMidiPlayer() {
   const [playbackRate, setPlaybackRateState] = useState(1);
   const [reverbMix, setReverbMixState] = useState(0.28);
   const [voiceId, setVoiceIdState] = useState<PianoVoiceId>('concertGrand');
+  const [samplerProgress, setSamplerProgress] = useState<SamplerProgress>({
+    status: 'idle',
+    loaded: 0,
+    total: 21,
+  });
   const [mutedTracks, setMutedTracks] = useState<Set<number>>(() => new Set());
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
   const [importError, setImportError] = useState<string | null>(null);
@@ -143,6 +150,10 @@ export function useMidiPlayer() {
     }, 0);
     return () => window.clearTimeout(id);
   }, [song.id]);
+
+  useEffect(() => {
+    return getPianoAudioEngine().subscribeSampler(setSamplerProgress);
+  }, []);
 
   const measureDuration = useMemo(() => {
     const beatSec = 60 / Math.max(20, song.bpm);
@@ -527,18 +538,27 @@ export function useMidiPlayer() {
     async (file: File) => {
       setImportError(null);
       const lower = file.name.toLowerCase();
-      if (!lower.endsWith('.mid') && !lower.endsWith('.midi')) {
-        setImportError('Please choose a .mid or .midi file.');
+      const isMidi = lower.endsWith('.mid') || lower.endsWith('.midi');
+      const isXml = lower.endsWith('.xml') || lower.endsWith('.musicxml');
+
+      if (!isMidi && !isXml) {
+        setImportError('Please choose a .mid, .midi, .xml, or .musicxml file.');
         return;
       }
 
       try {
-        const buffer = await file.arrayBuffer();
-        const parsed = parseMidiFile(buffer, file.name);
-        loadSong(parsed);
+        if (isXml) {
+          const text = await file.text();
+          const parsed = parseMusicXml(text, file.name);
+          loadSong(parsed);
+        } else {
+          const buffer = await file.arrayBuffer();
+          const parsed = parseMidiFile(buffer, file.name);
+          loadSong(parsed);
+        }
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : 'Unable to parse MIDI file.';
+          error instanceof Error ? error.message : 'Unable to parse score file.';
         setImportError(message);
       }
     },
@@ -704,6 +724,7 @@ export function useMidiPlayer() {
     playbackRate,
     reverbMix,
     voiceId,
+    samplerProgress,
     mutedTracks,
     mutedHands,
     importError,

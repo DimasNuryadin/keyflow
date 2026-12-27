@@ -66,6 +66,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 | Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done   |
 | Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done   |
 | Stage 7 | Sheet Music Sync (Grand Staff), Fingering Editor & WebM Video Export                   | Done   |
+| Stage 8 | Real Yamaha C5 Grand Piano Sampler (Salamander) & MusicXML (`.xml` / `.musicxml`)      | Done   |
 
 ## Tech Stack (Planned)
 

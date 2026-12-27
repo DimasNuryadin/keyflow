@@ -38,8 +38,8 @@ export const id: Dictionary = {
   },
   library: {
     title: 'Lagu Demo',
-    importTitle: 'Import File MIDI',
-    importHint: 'Drop atau klik · .mid / .midi',
+    importTitle: 'Import MIDI / MusicXML',
+    importHint: 'Drop atau klik · .mid / .xml / .musicxml',
     handsLabel: 'Tangan',
     tracksLabel: 'Track',
     notesLabel: 'not',

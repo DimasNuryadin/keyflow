@@ -80,7 +80,7 @@ export function SongLibrary({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".mid,.midi,audio/midi"
+          accept=".mid,.midi,.xml,.musicxml,audio/midi,application/xml,text/xml"
           className="hidden"
           onChange={(event) => {
             handleFiles(event.target.files);

@@ -5,6 +5,7 @@ import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import { KEYBOARD_RANGE_ORDER, midiToFrequency, midiToNoteName } from '@/lib/music';
 import { PIANO_VOICE_PRESETS, type PianoVoiceId } from '@/lib/piano-engine';
+import type { SamplerProgress } from '@/lib/salamander-sampler';
 import { MAX_BASE_OCTAVE, MIN_BASE_OCTAVE } from '@/lib/qwerty-map';
 import type {
   ActiveNoteState,
@@ -21,6 +22,7 @@ interface InputToolbarProps {
   onSelectDevice: (id: string) => void;
   onEnableMidi: () => void;
   voiceId: PianoVoiceId;
+  samplerProgress?: SamplerProgress;
   onChangeVoice: (voiceId: PianoVoiceId) => void;
   rangeId: KeyboardRangeId;
   onChangeRange: (range: KeyboardRangeId) => void;
@@ -47,6 +49,7 @@ export function InputToolbar({
   onSelectDevice,
   onEnableMidi,
   voiceId,
+  samplerProgress,
   onChangeVoice,
   rangeId,
   onChangeRange,
@@ -94,9 +97,22 @@ export function InputToolbar({
                     : 'bg-[#13151b] hover:bg-white/[0.06]',
                 )}
               >
-                <span className="text-xs font-medium text-[#e8e4dc]">
-                  {locale === 'id' ? voice.labelId : voice.labelEn}
-                </span>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#e8e4dc]">
+                    {locale === 'id' ? voice.labelId : voice.labelEn}
+                  </span>
+                  {voice.isSampled && samplerProgress ? (
+                    <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[9px] text-[#e8e4dc]/80">
+                      {samplerProgress.status === 'ready'
+                        ? 'HD'
+                        : samplerProgress.status === 'loading'
+                          ? `${Math.round((samplerProgress.loaded / Math.max(1, samplerProgress.total)) * 100)}%`
+                          : samplerProgress.status === 'error'
+                            ? 'Fallback'
+                            : 'Sample'}
+                    </span>
+                  ) : null}
+                </div>
                 <span className="mt-0.5 text-[11px] text-[#858996]">
                   {locale === 'id' ? voice.descriptionId : voice.descriptionEn}
                 </span>

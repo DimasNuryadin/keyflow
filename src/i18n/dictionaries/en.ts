@@ -38,8 +38,8 @@ export const en: Dictionary = {
   },
   library: {
     title: 'Demo Songs',
-    importTitle: 'Import MIDI File',
-    importHint: 'Drop or click · .mid / .midi',
+    importTitle: 'Import MIDI / MusicXML',
+    importHint: 'Drop or click · .mid / .xml / .musicxml',
     handsLabel: 'Hands',
     tracksLabel: 'Tracks',
     notesLabel: 'notes',

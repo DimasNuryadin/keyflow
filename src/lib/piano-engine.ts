@@ -1,11 +1,19 @@
 import { midiToFrequency } from '@/lib/music';
+import { SalamanderSampler, type SamplerProgress } from '@/lib/salamander-sampler';
 
 /**
- * Available synthesized piano instrument presets in Keyflow.
- * Clean interface allows swapping in recorded `.sf2` / Salamander sample banks later.
+ * Available piano instrument presets in Keyflow.
+ * `salamander` uses real recorded Yamaha C5 Grand Piano MP3 samples;
+ * all other voices are zero-download synthesized presets for instant playback.
  */
 export type PianoVoiceId =
-  'concertGrand' | 'brightGrand' | 'felt' | 'upright' | 'rhodes' | 'celesta';
+  | 'salamander'
+  | 'concertGrand'
+  | 'brightGrand'
+  | 'felt'
+  | 'upright'
+  | 'rhodes'
+  | 'celesta';
 
 export interface PianoVoicePreset {
   id: PianoVoiceId;
@@ -14,9 +22,19 @@ export interface PianoVoicePreset {
   descriptionId: string;
   descriptionEn: string;
   defaultReverb: number;
+  isSampled?: boolean;
 }
 
 export const PIANO_VOICE_PRESETS: PianoVoicePreset[] = [
+  {
+    id: 'salamander',
+    labelId: 'Real Grand (Yamaha C5)',
+    labelEn: 'Real Grand (Yamaha C5)',
+    descriptionId: 'Rekaman studio piano grand asli · Salamander (~1.5 MB)',
+    descriptionEn: 'Real studio-sampled acoustic grand · Salamander (~1.5 MB)',
+    defaultReverb: 0.24,
+    isSampled: true,
+  },
   {
     id: 'concertGrand',
     labelId: 'Concert Grand',
@@ -108,6 +126,7 @@ export class PianoAudioEngine {
   private wetGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
   private streamDest: MediaStreamAudioDestinationNode | null = null;
+  private sampler = new SalamanderSampler();
   private hammerNoise: AudioBuffer | null = null;
   private liveVoices = new Map<number, ActiveVoice>();
   private playbackVoices: ActiveVoice[] = [];
@@ -205,6 +224,22 @@ export class PianoAudioEngine {
 
   setVoice(voiceId: PianoVoiceId): void {
     this.voiceId = voiceId;
+    if (voiceId === 'salamander') {
+      const engine = this.ensureContext();
+      if (engine) {
+        void this.sampler.load(engine.context);
+      }
+    }
+  }
+
+  subscribeSampler(listener: (progress: SamplerProgress) => void): () => void {
+    return this.sampler.subscribe(listener);
+  }
+
+  loadRealGrandSamples(): Promise<void> {
+    const engine = this.ensureContext();
+    if (!engine) return Promise.resolve();
+    return this.sampler.load(engine.context);
   }
 
   getVoice(): PianoVoiceId {
@@ -247,6 +282,60 @@ export class PianoAudioEngine {
     const vel = Math.max(0.06, Math.min(1, velocity));
     const pitchNorm = Math.max(0, Math.min(1, (midiNote - 21) / 87));
     const voice = this.voiceId;
+
+    // Route through real sampled Yamaha C5 Salamander Grand Piano when ready
+    if (voice === 'salamander') {
+      const sample = this.sampler.getClosestSample(midiNote);
+      if (sample) {
+        const source = context.createBufferSource();
+        source.buffer = sample.buffer;
+        source.playbackRate.setValueAtTime(sample.playbackRate, now);
+
+        const env = context.createGain();
+        const peakGain = Math.min(0.95, 0.25 + vel * 0.72);
+        const maxSampleDur = Math.min(
+          sample.buffer.duration / Math.max(0.25, sample.playbackRate),
+          autoDurationSeconds !== undefined ? autoDurationSeconds + 0.45 : 6.5,
+        );
+
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(peakGain, now + 0.006);
+        if (autoDurationSeconds !== undefined) {
+          const holdUntil = now + Math.max(0.06, autoDurationSeconds);
+          env.gain.setValueAtTime(peakGain * 0.88, holdUntil);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + maxSampleDur);
+        }
+
+        source.connect(env);
+        env.connect(dryGain);
+        if (!isDensePlayback || Math.random() < 0.55) {
+          env.connect(wetGain);
+        }
+
+        source.start(now);
+        const maxEnd = now + maxSampleDur + 0.04;
+        source.stop(maxEnd);
+
+        let stopped = false;
+        return {
+          endAt: maxEnd,
+          stop: (releaseSeconds = 0.28) => {
+            if (stopped) return;
+            stopped = true;
+            const releaseAt = context.currentTime;
+            env.gain.cancelScheduledValues(releaseAt);
+            env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), releaseAt);
+            env.gain.exponentialRampToValueAtTime(0.0001, releaseAt + releaseSeconds);
+            try {
+              source.stop(releaseAt + releaseSeconds + 0.03);
+            } catch {
+              // Sample finished naturally.
+            }
+          },
+        };
+      }
+      void this.sampler.load(context);
+    }
 
     let baseDecay = 2.6 - pitchNorm * 1.6;
     let attackTime = 0.008;
