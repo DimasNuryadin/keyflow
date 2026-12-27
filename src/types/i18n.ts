@@ -100,6 +100,14 @@ export interface Dictionary {
     streakLabel: string;
     nextDrill: string;
   };
+  notation: {
+    title: string;
+    hint: string;
+    fingeringToggle: string;
+    toggleButton: string;
+    exportVideo: string;
+    stopExport: string;
+  };
   input: {
     midiLabel: string;
     midiEnable: string;

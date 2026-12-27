@@ -7,7 +7,7 @@ export const id: Dictionary = {
       'Aplikasi visualizer piano MIDI berbasis GPU dengan tema efek elemental, dukungan Web MIDI, dan fitur belajar musik interaktif.',
   },
   header: {
-    stageBadge: 'Tahap 6 · Belajar Musik',
+    stageBadge: 'Tahap 7 · Partitur & Export',
     repoLink: 'GitHub',
     languageLabel: 'Bahasa',
   },
@@ -34,7 +34,7 @@ export const id: Dictionary = {
     keyboardDockLabel: 'PIANO INTERAKTIF',
     keyboardDockHint: 'Klik/geser tuts untuk glissando · Tahan Spasi untuk sustain',
     roadmapTitle: 'Tahapan Pengembangan',
-    roadmapProgress: '7 / 8 selesai',
+    roadmapProgress: '8 / 8 selesai',
   },
   library: {
     title: 'Lagu Demo',
@@ -93,6 +93,14 @@ export const id: Dictionary = {
     drillCorrect: 'Benar!',
     streakLabel: 'Streak',
     nextDrill: 'Akor Berikutnya',
+  },
+  notation: {
+    title: 'Notasi Grand Staff',
+    hint: 'Klik not untuk ubah penjarian manual (1–5)',
+    fingeringToggle: 'Penjarian 1–5',
+    toggleButton: 'Partitur',
+    exportVideo: 'Rekam WebM',
+    stopExport: 'Stop REC',
   },
   input: {
     midiLabel: 'MIDI',

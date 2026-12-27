@@ -1,20 +1,22 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { CheckCircle2, Circle } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Circle, FileMusic, Square, Video } from 'lucide-react';
 import { InputToolbar } from '@/components/studio/input-toolbar';
 import { LearningPanel } from '@/components/studio/learning-panel';
 import { PianoKeyboard } from '@/components/studio/piano-keyboard';
 import { PracticeBar } from '@/components/studio/practice-bar';
+import { SheetMusicView } from '@/components/studio/sheet-music-view';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
 import { TransportBar } from '@/components/studio/transport-bar';
 import { VisualizerCanvas } from '@/components/studio/visualizer-canvas';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
 import { usePianoInput } from '@/hooks/use-piano-input';
+import { useVideoExport } from '@/hooks/use-video-export';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
-import { KEYBOARD_RANGE_PRESETS, midiToNoteName } from '@/lib/music';
+import { KEYBOARD_RANGE_PRESETS, formatTime, midiToNoteName } from '@/lib/music';
 import { useTheme } from '@/themes/provider';
 import type { ActiveNoteState, KeyLabelMode, KeyboardRangeId } from '@/types/midi';
 
@@ -26,21 +28,29 @@ const ROADMAP_ITEMS = [
   { key: 's4', done: true },
   { key: 's5', done: true },
   { key: 's6', done: true },
-  { key: 's7', done: false },
+  { key: 's7', done: true },
 ] as const;
 
 /**
- * Keyflow studio workspace integrating MIDI transport, practice controls,
- * high-FPS elemental visualizer, interactive piano, song library, and themes.
+ * Full Keyflow studio workspace integrating MIDI transport, practice tools,
+ * optional Grand Staff notation sync, high-FPS elemental visualizer, WebM
+ * export, interactive piano, music theory panel, and elemental themes.
  */
 export function WorkspacePreview() {
   const { t } = useI18n();
   const { settings, activePreset, activeAccentColor } = useTheme();
   const player = useMidiPlayer();
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
+  const videoExport = useVideoExport();
 
   const [rangeId, setRangeId] = useState<KeyboardRangeId>('61');
   const [labelMode, setLabelMode] = useState<KeyLabelMode>('cOnly');
+  const [showSheetMusic, setShowSheetMusic] = useState(true);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
+    canvasRef.current = canvas;
+  }, []);
 
   const themeCopy = t.themes[settings.themeId];
   const rangePreset = KEYBOARD_RANGE_PRESETS[rangeId];
@@ -163,12 +173,76 @@ export function WorkspacePreview() {
         onResetStats={player.resetPracticeStats}
       />
 
+      {/* Synchronized Grand Staff Sheet Music (Split View) */}
+      {showSheetMusic ? (
+        <SheetMusicView
+          song={player.song}
+          currentTime={player.currentTime}
+          measureDuration={player.measureDuration}
+          mutedTracks={player.mutedTracks}
+          mutedHands={player.mutedHands}
+          leftHandColor={settings.leftHandColor}
+          rightHandColor={settings.rightHandColor}
+          accentColor={activeAccentColor}
+          colorMode={settings.colorMode}
+          onSeek={player.seek}
+        />
+      ) : null}
+
       {/* Visualizer Stage + Interactive Piano Dock */}
       <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#07080a]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#11141a]/80 px-4 py-2">
-          <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
-            {t.studio.stageLabel}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
+              {t.studio.stageLabel}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setShowSheetMusic((prev) => !prev)}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors',
+                showSheetMusic
+                  ? 'border-white/[0.18] bg-[#181c24] text-zinc-100'
+                  : 'border-white/[0.07] bg-[#0d1015] text-zinc-400 hover:text-zinc-200',
+              )}
+            >
+              <FileMusic className="h-3 w-3" aria-hidden="true" />
+              <span>{t.notation.toggleButton}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (videoExport.isRecording) {
+                  videoExport.stopRecording();
+                } else {
+                  videoExport.startRecording(canvasRef.current, player.song.title);
+                }
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors',
+                videoExport.isRecording
+                  ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
+                  : 'border-white/[0.07] bg-[#0d1015] text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200',
+              )}
+            >
+              {videoExport.isRecording ? (
+                <>
+                  <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                  <span>
+                    {t.notation.stopExport} · {formatTime(videoExport.recordingSeconds)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Video className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.notation.exportVideo}</span>
+                </>
+              )}
+            </button>
+          </div>
+
           <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-500">
             {activeNoteEntries.length > 0 ? (
               <span className="text-zinc-300">
@@ -192,8 +266,15 @@ export function WorkspacePreview() {
           </div>
         </div>
 
+        {videoExport.exportError ? (
+          <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-[11px] text-rose-300">
+            {videoExport.exportError}
+          </div>
+        ) : null}
+
         <VisualizerCanvas
           frameState={frameState}
+          onCanvasReady={handleCanvasReady}
           idleOverlay={
             player.status === 'idle' && activeNoteEntries.length === 0 ? (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">

@@ -67,7 +67,7 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 7 — Sheet Music Sync & Creator Tools
 
-- [ ] Synchronized **Falling Notes + Sheet Music** split view (MusicXML / MIDI)
-- [ ] Manual fingering editor (`1–5`) and smarter auto-fingering suggestions
-- [ ] Optional **WebGL/Canvas Video Export** for sharing covers (YouTube / TikTok / Reels)
-- [ ] Optional desktop packaging exploration (Tauri)
+- [x] Synchronized **Falling Notes + Grand Staff Sheet Music** split view (Treble + Bass clef, toggleable)
+- [x] Manual fingering editor (`1–5`, click note to cycle) and smart auto-fingering suggestions
+- [x] Built-in **Canvas WebM Video Export** (`captureStream(60)` + `MediaRecorder`) for sharing covers
+- [ ] Optional future upgrades: MusicXML import, `.sf2` SoundFont loader & Tauri desktop packaging

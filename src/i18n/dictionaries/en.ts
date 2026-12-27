@@ -7,7 +7,7 @@ export const en: Dictionary = {
       'GPU-accelerated MIDI piano visualizer with elemental FX themes, Web MIDI support, and structured music learning tools.',
   },
   header: {
-    stageBadge: 'Stage 6 · Music Learning',
+    stageBadge: 'Stage 7 · Sheet & Export',
     repoLink: 'GitHub',
     languageLabel: 'Language',
   },
@@ -34,7 +34,7 @@ export const en: Dictionary = {
     keyboardDockLabel: 'INTERACTIVE PIANO',
     keyboardDockHint: 'Click/drag keys for glissando · Hold Space for sustain',
     roadmapTitle: 'Build Stages',
-    roadmapProgress: '7 / 8 completed',
+    roadmapProgress: '8 / 8 completed',
   },
   library: {
     title: 'Demo Songs',
@@ -93,6 +93,14 @@ export const en: Dictionary = {
     drillCorrect: 'Correct!',
     streakLabel: 'Streak',
     nextDrill: 'Next Chord',
+  },
+  notation: {
+    title: 'Grand Staff Notation',
+    hint: 'Click any note to cycle manual fingering (1–5)',
+    fingeringToggle: 'Fingering 1–5',
+    toggleButton: 'Sheet',
+    exportVideo: 'Record WebM',
+    stopExport: 'Stop REC',
   },
   input: {
     midiLabel: 'MIDI',

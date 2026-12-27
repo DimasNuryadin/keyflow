@@ -9,6 +9,7 @@ import {
 interface VisualizerCanvasProps {
   frameState: VisualizerFrameState;
   idleOverlay?: React.ReactNode;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
 /**
@@ -16,7 +17,11 @@ interface VisualizerCanvasProps {
  * Reads the latest `frameState` via a ref inside `requestAnimationFrame`
  * so animations run smoothly at 60–120 FPS without triggering React re-renders.
  */
-export function VisualizerCanvas({ frameState, idleOverlay }: VisualizerCanvasProps) {
+export function VisualizerCanvas({
+  frameState,
+  idleOverlay,
+  onCanvasReady,
+}: VisualizerCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<VisualizerFrameState>(frameState);
@@ -24,6 +29,13 @@ export function VisualizerCanvas({ frameState, idleOverlay }: VisualizerCanvasPr
   useEffect(() => {
     stateRef.current = frameState;
   }, [frameState]);
+
+  useEffect(() => {
+    onCanvasReady?.(canvasRef.current);
+    return () => {
+      onCanvasReady?.(null);
+    };
+  }, [onCanvasReady]);
 
   useEffect(() => {
     const container = containerRef.current;

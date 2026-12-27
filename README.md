@@ -56,16 +56,16 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for folder structure and coding standar
 
 See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage ends with a clean Git commit and push.
 
-| Stage   | Milestone                                                                              | Status  |
-| ------- | -------------------------------------------------------------------------------------- | ------- |
-| Stage 0 | Repository setup, roadmap & GitHub remote                                              | Done    |
-| Stage 1 | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done    |
-| Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Done    |
-| Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done    |
-| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done    |
-| Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done    |
-| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done    |
-| Stage 7 | Sheet Music Sync (MusicXML) & Export / Polish                                          | Pending |
+| Stage   | Milestone                                                                              | Status |
+| ------- | -------------------------------------------------------------------------------------- | ------ |
+| Stage 0 | Repository setup, roadmap & GitHub remote                                              | Done   |
+| Stage 1 | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done   |
+| Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Done   |
+| Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done   |
+| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done   |
+| Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done   |
+| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done   |
+| Stage 7 | Sheet Music Sync (Grand Staff), Fingering Editor & WebM Video Export                   | Done   |
 
 ## Tech Stack (Planned)
 
