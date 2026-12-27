@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { InputToolbar } from '@/components/studio/input-toolbar';
+import { LearningPanel } from '@/components/studio/learning-panel';
 import { PianoKeyboard } from '@/components/studio/piano-keyboard';
 import { PracticeBar } from '@/components/studio/practice-bar';
 import { SongLibrary } from '@/components/studio/song-library';
@@ -24,7 +25,7 @@ const ROADMAP_ITEMS = [
   { key: 's3', done: true },
   { key: 's4', done: true },
   { key: 's5', done: true },
-  { key: 's6', done: false },
+  { key: 's6', done: true },
   { key: 's7', done: false },
 ] as const;
 
@@ -230,6 +231,16 @@ export function WorkspacePreview() {
           </div>
         </div>
       </section>
+
+      {/* Music Learning & Practice Analytics */}
+      <LearningPanel
+        song={player.song}
+        activeNotes={activeNoteEntries.map((entry) => entry.note)}
+        measureDuration={player.measureDuration}
+        analytics={player.analytics}
+        onSeekToMeasure={player.seekToMeasure}
+        onResetAnalytics={player.resetSongAnalytics}
+      />
 
       {/* Theme & Elemental FX Controls */}
       <ThemeSelector />

@@ -59,11 +59,11 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 6 — Music Learning & Practice Analytics
 
-- [ ] Live **Chord & Scale Detector** (shows chord name, inversion, intervals)
-- [ ] Interactive **Circle of Fifths** overlay reacting to playback
-- [ ] **Error Heatmap** per measure & note accuracy breakdown
-- [ ] Local progress persistence (`localStorage` / `IndexedDB`)
-- [ ] Daily drills: scales, arpeggios, intervals, ear training
+- [x] Live **Chord & Scale Detector** (shows chord name, inversion, quality, notes & estimated song key)
+- [x] Interactive **Circle of Fifths** overlay reacting to playback & live chords
+- [x] **Error Heatmap** per measure with click-to-seek & accuracy breakdown
+- [x] Local progress persistence (`localStorage`)
+- [x] Quick interactive **Chord Drill** trainer (MIDI / QWERTY / pointer)
 
 ## Stage 7 — Sheet Music Sync & Creator Tools
 

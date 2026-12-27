@@ -78,6 +78,28 @@ export interface Dictionary {
       late: string;
     };
   };
+  learning: {
+    title: string;
+    subtitle: string;
+    tabTheory: string;
+    tabHeatmap: string;
+    tabDrill: string;
+    liveChordLabel: string;
+    chordHint: string;
+    songKeyLabel: string;
+    keyHint: string;
+    activeNotesLabel: string;
+    circleLabel: string;
+    totalHits: string;
+    totalMisses: string;
+    bestAccuracy: string;
+    clearHeatmap: string;
+    heatmapHint: string;
+    drillPromptLabel: string;
+    drillCorrect: string;
+    streakLabel: string;
+    nextDrill: string;
+  };
   input: {
     midiLabel: string;
     midiEnable: string;

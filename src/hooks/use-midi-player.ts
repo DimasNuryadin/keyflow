@@ -1,6 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearSongAnalytics,
+  createEmptySongAnalytics,
+  loadSongAnalytics,
+  saveSongAnalytics,
+  type SongAnalytics,
+} from '@/lib/analytics-store';
 import { getDemoSongs } from '@/lib/demo-songs';
 import { parseMidiFile } from '@/lib/midi-parser';
 import { getPianoAudioEngine } from '@/lib/piano-engine';
@@ -58,6 +65,9 @@ export function useMidiPlayer() {
   const [hitCount, setHitCount] = useState(0);
   const [attemptCount, setAttemptCount] = useState(0);
   const [lastJudgment, setLastJudgment] = useState<TimingJudgment | null>(null);
+  const [analytics, setAnalytics] = useState<SongAnalytics>(() =>
+    createEmptySongAnalytics(),
+  );
 
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
@@ -77,6 +87,50 @@ export function useMidiPlayer() {
   const waitingNotesRef = useRef<Set<number>>(new Set());
   const metronomeRef = useRef(false);
   const statusRef = useRef<PlaybackStatus>('idle');
+
+  useEffect(() => {
+    // Load persisted per-measure heatmap stats after mount (SSR-safe).
+    const id = window.setTimeout(() => {
+      setAnalytics(loadSongAnalytics(song.id));
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [song.id]);
+
+  const measureDuration = useMemo(() => {
+    const beatSec = 60 / Math.max(20, song.bpm);
+    return beatSec * Math.max(1, song.timeSignature[0]);
+  }, [song.bpm, song.timeSignature]);
+
+  const recordMeasureOutcome = useCallback((isHit: boolean) => {
+    const activeSong = songRef.current;
+    const beatSec = 60 / Math.max(20, activeSong.bpm);
+    const barSec = beatSec * Math.max(1, activeSong.timeSignature[0]);
+    const measureIndex = Math.max(0, Math.floor(timeRef.current / barSec));
+
+    setAnalytics((prev) => {
+      const prevBar = prev.measures[measureIndex] ?? { hits: 0, misses: 0 };
+      const nextBar = {
+        hits: prevBar.hits + (isHit ? 1 : 0),
+        misses: prevBar.misses + (isHit ? 0 : 1),
+      };
+      const totalHits = prev.totalHits + (isHit ? 1 : 0);
+      const totalMisses = prev.totalMisses + (isHit ? 0 : 1);
+      const totalAttempts = totalHits + totalMisses;
+      const accuracy =
+        totalAttempts > 0 ? Math.round((totalHits / totalAttempts) * 100) : null;
+      const next: SongAnalytics = {
+        measures: { ...prev.measures, [measureIndex]: nextBar },
+        totalHits,
+        totalMisses,
+        bestAccuracy:
+          accuracy === null
+            ? prev.bestAccuracy
+            : Math.max(prev.bestAccuracy ?? 0, accuracy),
+      };
+      saveSongAnalytics(activeSong.id, next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     songRef.current = song;
@@ -342,6 +396,7 @@ export function useMidiPlayer() {
           setWaitingNotes(next);
           setHitCount((prev) => prev + 1);
           setLastJudgment('perfect');
+          recordMeasureOutcome(true);
 
           if (next.size === 0) {
             setStatus('playing');
@@ -350,6 +405,7 @@ export function useMidiPlayer() {
           }
         } else {
           setLastJudgment('late');
+          recordMeasureOutcome(false);
         }
         return;
       }
@@ -374,6 +430,7 @@ export function useMidiPlayer() {
       if (Number.isFinite(bestDelta)) {
         setAttemptCount((prev) => prev + 1);
         setHitCount((prev) => prev + 1);
+        recordMeasureOutcome(true);
         if (Math.abs(bestDelta) <= PERFECT_WINDOW) {
           setLastJudgment('perfect');
         } else {
@@ -381,7 +438,7 @@ export function useMidiPlayer() {
         }
       }
     },
-    [isNotePlayable, runLoop],
+    [isNotePlayable, recordMeasureOutcome, runLoop],
   );
 
   const loadSong = useCallback(
@@ -531,6 +588,18 @@ export function useMidiPlayer() {
     setLoopPassCount(0);
   }, []);
 
+  const resetSongAnalytics = useCallback(() => {
+    clearSongAnalytics(songRef.current.id);
+    setAnalytics(createEmptySongAnalytics());
+  }, []);
+
+  const seekToMeasure = useCallback(
+    (measureIndex: number) => {
+      seek(Math.max(0, measureIndex * measureDuration));
+    },
+    [measureDuration, seek],
+  );
+
   const activeSongNotes = useMemo(() => {
     const map = new Map<number, ActiveNoteState>();
     if (status !== 'playing' && status !== 'paused' && status !== 'waiting') return map;
@@ -592,11 +661,14 @@ export function useMidiPlayer() {
     attemptCount,
     accuracyPct,
     lastJudgment,
+    analytics,
+    measureDuration,
     play,
     pause,
     togglePlay,
     stop,
     seek,
+    seekToMeasure,
     loadDemoSong,
     importMidiFile,
     toggleTrackMute,
@@ -612,6 +684,7 @@ export function useMidiPlayer() {
     setRampStep,
     toggleMetronome,
     resetPracticeStats,
+    resetSongAnalytics,
     notifyUserNoteOn,
   };
 }

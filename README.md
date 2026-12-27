@@ -64,7 +64,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 | Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done    |
 | Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done    |
 | Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done    |
-| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Pending |
+| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done    |
 | Stage 7 | Sheet Music Sync (MusicXML) & Export / Polish                                          | Pending |
 
 ## Tech Stack (Planned)
