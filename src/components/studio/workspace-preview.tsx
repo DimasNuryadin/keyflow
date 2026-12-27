@@ -80,9 +80,9 @@ export function WorkspacePreview() {
   const stageMinWidth = useMemo(() => {
     const { whiteKeyCount } = buildPianoKeys(rangePreset.startNote, rangePreset.endNote);
     return whiteKeyCount > 36
-      ? '1120px'
+      ? `${whiteKeyCount * 30}px`
       : whiteKeyCount > 18
-        ? `${whiteKeyCount * 28}px`
+        ? `${whiteKeyCount * 32}px`
         : '100%';
   }, [rangePreset.endNote, rangePreset.startNote]);
 
@@ -389,7 +389,7 @@ export function WorkspacePreview() {
       ) : null}
 
       {/* Unified 52px Hardware Console Bar */}
-      <header className="z-30 flex h-[52px] shrink-0 items-center gap-3 border-b border-white/[0.065] bg-[#0b0c10]/95 px-3 backdrop-blur-md sm:px-4">
+      <header className="z-30 flex min-h-[52px] shrink-0 items-center gap-2 border-b border-white/[0.065] bg-[#0b0c10]/95 px-2.5 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3 sm:px-4">
         {/* Brand */}
         <div className="flex shrink-0 items-center gap-2">
           <KeyflowLogo
@@ -432,14 +432,14 @@ export function WorkspacePreview() {
             onClick={player.stop}
             aria-label={t.transport.restart}
             title={t.transport.restart}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#858996] transition-colors hover:bg-white/[0.06] hover:text-[#e8e4dc] active:scale-95"
+            className="hidden h-7 w-7 items-center justify-center rounded-md text-[#858996] transition-colors hover:bg-white/[0.06] hover:text-[#e8e4dc] active:scale-95 sm:flex"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Center OLED Track + Scrubber */}
-        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-[#13151b] px-3 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-[#13151b] px-2.5 py-1.5 sm:gap-3 sm:px-3">
           <button
             type="button"
             onClick={() => toggleDrawer('library')}
@@ -546,7 +546,7 @@ export function WorkspacePreview() {
                 onClick={() => toggleDrawer(item.id)}
                 title={item.label}
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-all active:scale-95 sm:px-2.5',
+                  'inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-all active:scale-95 sm:h-8 sm:w-auto sm:px-2.5',
                   active
                     ? 'bg-[#e8e4dc] text-[#09090b]'
                     : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
@@ -659,7 +659,7 @@ export function WorkspacePreview() {
                       ? 'Drop file .mid langsung ke layar, atau mainkan tuts di bawah'
                       : 'Drop any .mid file right onto the stage, or play the keys below'}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#858996]">
+                  <div className="mt-1 hidden flex-wrap items-center justify-center gap-2 text-[11px] text-[#858996] sm:flex">
                     <span className="inline-flex items-center gap-1">
                       <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-[#e8e4dc]">
                         Space
@@ -703,8 +703,8 @@ export function WorkspacePreview() {
         </div>
       </div>
 
-      {/* Minimal 34px Bottom Status, Voice Selector & Quick Theme Rail */}
-      <footer className="z-20 flex h-[36px] shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] bg-[#0b0c10] px-3 text-[11px] text-[#858996] sm:px-4">
+      {/* Minimal 36px Bottom Status, Voice Selector & Quick Theme Rail */}
+      <footer className="z-20 flex min-h-[38px] shrink-0 items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0b0c10] px-2.5 pb-[env(safe-area-inset-bottom)] text-[11px] text-[#858996] sm:gap-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {/* Quick Piano Voice Dropdown */}
           <select
@@ -994,26 +994,81 @@ export function WorkspacePreview() {
             ) : null}
 
             {activeDrawer === 'device' ? (
-              <InputToolbar
-                midiStatus={input.midi.status}
-                midiDevices={input.midi.devices}
-                selectedDeviceId={input.midi.selectedDeviceId}
-                onSelectDevice={input.midi.setSelectedDeviceId}
-                onEnableMidi={() => void input.midi.enableMidi()}
-                voiceId={player.voiceId}
-                onChangeVoice={player.setVoiceId}
-                rangeId={rangeId}
-                onChangeRange={setRangeId}
-                baseOctave={input.baseOctave}
-                onShiftOctave={input.shiftOctave}
-                labelMode={labelMode}
-                onChangeLabelMode={setLabelMode}
-                soundEnabled={input.soundEnabled}
-                onToggleSound={() => input.setSoundEnabled((prev) => !prev)}
-                sustainActive={input.sustainActive}
-                onToggleSustain={() => input.setSustain(!input.sustainActive)}
-                lastNote={input.lastNote}
-              />
+              <div className="space-y-5">
+                <InputToolbar
+                  midiStatus={input.midi.status}
+                  midiDevices={input.midi.devices}
+                  selectedDeviceId={input.midi.selectedDeviceId}
+                  onSelectDevice={input.midi.setSelectedDeviceId}
+                  onEnableMidi={() => void input.midi.enableMidi()}
+                  voiceId={player.voiceId}
+                  onChangeVoice={player.setVoiceId}
+                  rangeId={rangeId}
+                  onChangeRange={setRangeId}
+                  baseOctave={input.baseOctave}
+                  onShiftOctave={input.shiftOctave}
+                  labelMode={labelMode}
+                  onChangeLabelMode={setLabelMode}
+                  soundEnabled={input.soundEnabled}
+                  onToggleSound={() => input.setSoundEnabled((prev) => !prev)}
+                  sustainActive={input.sustainActive}
+                  onToggleSustain={() => input.setSustain(!input.sustainActive)}
+                  lastNote={input.lastNote}
+                />
+
+                {/* Mobile-accessible studio actions (Restart, Sheet, Language, Feedback) */}
+                <div className="space-y-2 border-t border-white/[0.065] pt-4">
+                  <span className="block text-xs font-medium text-[#e8e4dc]">
+                    {locale === 'id' ? 'Aksi cepat' : 'Quick actions'}
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        player.stop();
+                        setActiveDrawer(null);
+                      }}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#13151b] px-3 text-xs font-medium text-[#e8e4dc] hover:bg-white/[0.06]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.transport.restart}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSheetMusic((prev) => !prev);
+                        setActiveDrawer(null);
+                      }}
+                      className={cn(
+                        'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium',
+                        showSheetMusic
+                          ? 'bg-[#e8e4dc] text-[#09090b]'
+                          : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.06]',
+                      )}
+                    >
+                      <FileMusic className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.notation.toggleButton}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#13151b] px-3 text-xs font-medium text-[#e8e4dc] hover:bg-white/[0.06]"
+                    >
+                      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === 'id' ? 'English (EN)' : 'Indonesia (ID)'}</span>
+                    </button>
+                    <a
+                      href="https://github.com/DimasNuryadin/keyflow/issues/new/choose"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#13151b] px-3 text-xs font-medium text-[#e8e4dc] hover:bg-white/[0.06]"
+                    >
+                      <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === 'id' ? 'Masukan' : 'Feedback'}</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
             ) : null}
           </div>
         </aside>

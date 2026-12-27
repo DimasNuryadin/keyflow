@@ -135,7 +135,7 @@ export function PianoKeyboard({
         aria-hidden="true"
       />
 
-      <div className="relative flex h-[132px] w-full sm:h-[148px] lg:h-[164px]">
+      <div className="relative flex h-[146px] w-full sm:h-[152px] lg:h-[168px]">
         {/* White Ivory Keys */}
         {whiteKeys.map((key) => {
           const active = activeNotes.get(key.note);
