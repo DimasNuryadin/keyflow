@@ -19,7 +19,8 @@ const THEME_ICONS: Record<VisualThemeId, ReactNode> = {
 const COLOR_MODES: ColorModeId[] = ['mono', 'handSplit', 'velocity'];
 
 /**
- * Controls Keyflow's elemental visual theme preset, note coloring mode, and custom colors.
+ * Controls Keyflow's elemental visual theme preset, note coloring mode,
+ * custom colors, FX intensity, fall speed, and bar labels.
  */
 export function ThemeSelector() {
   const { t } = useI18n();
@@ -31,6 +32,9 @@ export function ThemeSelector() {
     setCustomPrimaryColor,
     setLeftHandColor,
     setRightHandColor,
+    setFxIntensity,
+    setLookaheadSeconds,
+    setShowNoteLabelsOnBars,
   } = useTheme();
 
   return (
@@ -150,6 +154,56 @@ export function ThemeSelector() {
             </label>
           )}
         </div>
+      </div>
+
+      {/* FX Intensity, Fall Speed & Note Labels */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-3.5">
+        <div className="flex flex-wrap items-center gap-5">
+          <label className="flex items-center gap-2.5 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
+            <span>{t.studio.fxIntensityLabel}</span>
+            <input
+              type="range"
+              min={0.25}
+              max={1.5}
+              step={0.05}
+              value={settings.fxIntensity}
+              onChange={(event) => setFxIntensity(Number(event.target.value))}
+              className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
+            />
+            <span className="w-9 text-right text-zinc-300">
+              {Math.round(settings.fxIntensity * 100)}%
+            </span>
+          </label>
+
+          <label className="flex items-center gap-2.5 font-mono text-[10px] tracking-wider text-zinc-500 uppercase">
+            <span>{t.studio.noteSpeedLabel}</span>
+            <input
+              type="range"
+              min={1.4}
+              max={4}
+              step={0.1}
+              value={settings.lookaheadSeconds}
+              onChange={(event) => setLookaheadSeconds(Number(event.target.value))}
+              className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-zinc-800 accent-zinc-100"
+            />
+            <span className="w-9 text-right text-zinc-300">
+              {settings.lookaheadSeconds.toFixed(1)}s
+            </span>
+          </label>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowNoteLabelsOnBars(!settings.showNoteLabelsOnBars)}
+          className={cn(
+            'rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+            settings.showNoteLabelsOnBars
+              ? 'border-white/[0.2] bg-zinc-100 text-zinc-950'
+              : 'border-white/[0.08] bg-[#0d1015] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-200',
+          )}
+        >
+          {t.studio.barLabelsToggle}
+        </button>
       </div>
     </section>
   );

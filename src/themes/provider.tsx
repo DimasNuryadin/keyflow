@@ -48,6 +48,9 @@ interface ThemeContextValue {
   setCustomPrimaryColor: (hex: string) => void;
   setLeftHandColor: (hex: string) => void;
   setRightHandColor: (hex: string) => void;
+  setFxIntensity: (value: number) => void;
+  setLookaheadSeconds: (value: number) => void;
+  setShowNoteLabelsOnBars: (show: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -57,7 +60,7 @@ interface ThemeProviderProps {
 }
 
 /**
- * Manages elemental FX theme presets, note color modes, and custom color picks.
+ * Manages elemental FX theme presets, note color modes, and visualizer tuning.
  * Mirrors active accent tokens onto root CSS custom properties for smooth styling.
  */
 export function ThemeProvider({ children }: ThemeProviderProps) {
@@ -126,6 +129,29 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     [updateSettings],
   );
 
+  const setFxIntensity = useCallback(
+    (value: number) => {
+      const clamped = Math.max(0.25, Math.min(1.5, value));
+      updateSettings((prev) => ({ ...prev, fxIntensity: clamped }));
+    },
+    [updateSettings],
+  );
+
+  const setLookaheadSeconds = useCallback(
+    (value: number) => {
+      const clamped = Math.max(1.4, Math.min(4, value));
+      updateSettings((prev) => ({ ...prev, lookaheadSeconds: clamped }));
+    },
+    [updateSettings],
+  );
+
+  const setShowNoteLabelsOnBars = useCallback(
+    (showNoteLabelsOnBars: boolean) => {
+      updateSettings((prev) => ({ ...prev, showNoteLabelsOnBars }));
+    },
+    [updateSettings],
+  );
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       settings,
@@ -136,6 +162,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setCustomPrimaryColor,
       setLeftHandColor,
       setRightHandColor,
+      setFxIntensity,
+      setLookaheadSeconds,
+      setShowNoteLabelsOnBars,
     }),
     [
       settings,
@@ -146,6 +175,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setCustomPrimaryColor,
       setLeftHandColor,
       setRightHandColor,
+      setFxIntensity,
+      setLookaheadSeconds,
+      setShowNoteLabelsOnBars,
     ],
   );
 

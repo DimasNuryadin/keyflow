@@ -27,4 +27,10 @@ export interface ThemeSettings {
   customPrimaryColor: string;
   leftHandColor: string;
   rightHandColor: string;
+  /** Multiplier for particle, flare, smoke, and bloom intensity (0.25 - 1.5). */
+  fxIntensity: number;
+  /** Vertical lookahead duration in seconds (controls falling note speed). */
+  lookaheadSeconds: number;
+  /** Displays subtle note names (e.g. C4) inside falling note bars. */
+  showNoteLabelsOnBars: boolean;
 }

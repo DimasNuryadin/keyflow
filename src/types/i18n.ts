@@ -35,6 +35,9 @@ export interface Dictionary {
     handRightLabel: string;
     previewHitLineLabel: string;
     previewFxLabel: string;
+    fxIntensityLabel: string;
+    noteSpeedLabel: string;
+    barLabelsToggle: string;
     keyboardDockLabel: string;
     keyboardDockHint: string;
     roadmapTitle: string;

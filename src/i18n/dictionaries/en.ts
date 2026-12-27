@@ -7,7 +7,7 @@ export const en: Dictionary = {
       'GPU-accelerated MIDI piano visualizer with elemental FX themes, Web MIDI support, and structured music learning tools.',
   },
   header: {
-    stageBadge: 'Stage 3 · MIDI & Audio',
+    stageBadge: 'Stage 4 · Visualizer FX',
     repoLink: 'GitHub',
     languageLabel: 'Language',
   },
@@ -28,10 +28,13 @@ export const en: Dictionary = {
     handRightLabel: 'Right Hand',
     previewHitLineLabel: 'HIT-LINE',
     previewFxLabel: 'FX ENGINE',
+    fxIntensityLabel: 'FX Intensity',
+    noteSpeedLabel: 'Fall Speed',
+    barLabelsToggle: 'Note Labels',
     keyboardDockLabel: 'INTERACTIVE PIANO',
     keyboardDockHint: 'Click/drag keys for glissando · Hold Space for sustain',
     roadmapTitle: 'Build Stages',
-    roadmapProgress: '4 / 8 completed',
+    roadmapProgress: '5 / 8 completed',
   },
   library: {
     title: 'Demo Songs',

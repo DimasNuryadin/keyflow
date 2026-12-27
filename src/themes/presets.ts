@@ -2,7 +2,7 @@ import type { ThemeSettings, VisualThemeId, VisualThemePreset } from '@/types/th
 
 /**
  * Built-in elemental visual FX themes for Keyflow.
- * Later consumed directly by Stage 4 WebGL2 shaders and particle emitters.
+ * Consumed directly by the high-FPS visualizer engine and studio controls.
  */
 export const VISUAL_THEME_PRESETS: Record<VisualThemeId, VisualThemePreset> = {
   electric: {
@@ -71,4 +71,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   customPrimaryColor: VISUAL_THEME_PRESETS.fire.primaryColor,
   leftHandColor: '#38bdf8',
   rightHandColor: '#f43f5e',
+  fxIntensity: 1,
+  lookaheadSeconds: 2.5,
+  showNoteLabelsOnBars: false,
 };

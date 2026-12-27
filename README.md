@@ -62,7 +62,7 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 | Stage 1 | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done    |
 | Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Done    |
 | Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done    |
-| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Pending |
+| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done    |
 | Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Pending |
 | Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Pending |
 | Stage 7 | Sheet Music Sync (MusicXML) & Export / Polish                                          | Pending |

@@ -7,35 +7,29 @@ import { PianoKeyboard } from '@/components/studio/piano-keyboard';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
 import { TransportBar } from '@/components/studio/transport-bar';
+import { VisualizerCanvas } from '@/components/studio/visualizer-canvas';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
 import { usePianoInput } from '@/hooks/use-piano-input';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
-import {
-  KEYBOARD_RANGE_PRESETS,
-  buildPianoKeys,
-  isBlackKey,
-  midiToNoteName,
-} from '@/lib/music';
+import { KEYBOARD_RANGE_PRESETS, midiToNoteName } from '@/lib/music';
 import { useTheme } from '@/themes/provider';
 import type { ActiveNoteState, KeyLabelMode, KeyboardRangeId } from '@/types/midi';
-
-const LOOKAHEAD_SECONDS = 2.6;
 
 const ROADMAP_ITEMS = [
   { key: 's0', done: true },
   { key: 's1', done: true },
   { key: 's2', done: true },
   { key: 's3', done: true },
-  { key: 's4', done: false },
+  { key: 's4', done: true },
   { key: 's5', done: false },
   { key: 's6', done: false },
   { key: 's7', done: false },
 ] as const;
 
 /**
- * Keyflow studio workspace integrating MIDI song library, transport controls,
- * falling-note preview stage, interactive piano, elemental themes, and roadmap.
+ * Keyflow studio workspace integrating MIDI transport, high-FPS elemental
+ * Canvas visualizer, interactive piano, song library, themes, and roadmap.
  */
 export function WorkspacePreview() {
   const { t } = useI18n();
@@ -49,29 +43,7 @@ export function WorkspacePreview() {
   const themeCopy = t.themes[settings.themeId];
   const rangePreset = KEYBOARD_RANGE_PRESETS[rangeId];
 
-  // Precompute horizontal key positions once per range change.
-  const keyLayout = useMemo(() => {
-    const built = buildPianoKeys(rangePreset.startNote, rangePreset.endNote);
-    const positionByNote = new Map<number, { centerPct: number; widthPct: number }>();
-
-    for (const k of built.keys) {
-      if (k.isBlack) {
-        positionByNote.set(k.note, {
-          centerPct: ((k.whiteIndex + 1) / built.whiteKeyCount) * 100,
-          widthPct: (0.58 / built.whiteKeyCount) * 100,
-        });
-      } else {
-        positionByNote.set(k.note, {
-          centerPct: ((k.whiteIndex + 0.5) / built.whiteKeyCount) * 100,
-          widthPct: (0.86 / built.whiteKeyCount) * 100,
-        });
-      }
-    }
-
-    return { whiteKeyCount: built.whiteKeyCount, positionByNote };
-  }, [rangePreset.startNote, rangePreset.endNote]);
-
-  // Merge user-played notes and MIDI playback notes onto the keyboard & stage.
+  // Merge user-played notes and MIDI playback notes onto the keyboard & visualizer.
   const combinedActiveNotes = useMemo(() => {
     const merged = new Map<number, ActiveNoteState>(player.activeSongNotes);
     for (const [note, entry] of input.activeNotes) {
@@ -85,68 +57,50 @@ export function WorkspacePreview() {
     [combinedActiveNotes],
   );
 
-  // Window of upcoming & currently held notes for smooth falling-bar preview.
-  const visibleFallingNotes = useMemo(() => {
-    const windowStart = player.currentTime;
-    const windowEnd = windowStart + LOOKAHEAD_SECONDS;
-    const items = [];
-
-    for (const n of player.song.notes) {
-      if (n.startTime > windowEnd) break;
-      if (n.startTime + n.duration < windowStart) continue;
-      if (player.mutedTracks.has(n.trackIndex) || player.mutedHands.has(n.hand)) continue;
-
-      const pos = keyLayout.positionByNote.get(n.note);
-      if (!pos) continue;
-
-      const bottomPct = Math.max(
-        0,
-        ((n.startTime - windowStart) / LOOKAHEAD_SECONDS) * 100,
-      );
-      const topTime = Math.min(windowEnd, n.startTime + n.duration);
-      const effectiveStart = Math.max(windowStart, n.startTime);
-      const heightPct = Math.max(
-        1.8,
-        ((topTime - effectiveStart) / LOOKAHEAD_SECONDS) * 100,
-      );
-      const isActive =
-        n.startTime <= windowStart && n.startTime + n.duration >= windowStart;
-
-      items.push({
-        note: n.note,
-        startTime: n.startTime,
-        velocity: n.velocity,
-        hand: n.hand,
-        black: isBlackKey(n.note),
-        centerPct: pos.centerPct,
-        widthPct: pos.widthPct,
-        bottomPct,
-        heightPct,
-        isActive,
-      });
-    }
-
-    return items;
-  }, [
-    keyLayout.positionByNote,
-    player.currentTime,
-    player.mutedHands,
-    player.mutedTracks,
-    player.song.notes,
-  ]);
-
-  const getNoteColor = (note: number, velocity: number, hand?: string) => {
-    if (settings.colorMode === 'handSplit') {
-      const isLeft = hand === 'left' || (!hand && note < 60);
-      return isLeft ? settings.leftHandColor : settings.rightHandColor;
-    }
-    if (settings.colorMode === 'velocity') {
-      return velocity > 0.75 ? activePreset.secondaryColor : activeAccentColor;
-    }
-    return activeAccentColor;
-  };
-
   const sustainVisible = input.sustainActive || player.songSustainActive;
+
+  const frameState = useMemo(
+    () => ({
+      song: player.song,
+      currentTime: player.currentTime,
+      isPlaying: player.status === 'playing',
+      startNote: rangePreset.startNote,
+      endNote: rangePreset.endNote,
+      mutedTracks: player.mutedTracks,
+      mutedHands: player.mutedHands,
+      activeNotes: combinedActiveNotes,
+      sustainActive: sustainVisible,
+      themeId: settings.themeId,
+      preset: activePreset,
+      colorMode: settings.colorMode,
+      primaryColor: activeAccentColor,
+      leftHandColor: settings.leftHandColor,
+      rightHandColor: settings.rightHandColor,
+      fxIntensity: settings.fxIntensity,
+      lookaheadSeconds: settings.lookaheadSeconds,
+      showNoteLabelsOnBars: settings.showNoteLabelsOnBars,
+    }),
+    [
+      activeAccentColor,
+      activePreset,
+      combinedActiveNotes,
+      player.currentTime,
+      player.mutedHands,
+      player.mutedTracks,
+      player.song,
+      player.status,
+      rangePreset.endNote,
+      rangePreset.startNote,
+      settings.colorMode,
+      settings.fxIntensity,
+      settings.leftHandColor,
+      settings.lookaheadSeconds,
+      settings.rightHandColor,
+      settings.showNoteLabelsOnBars,
+      settings.themeId,
+      sustainVisible,
+    ],
+  );
 
   return (
     <div className="space-y-4">
@@ -206,102 +160,18 @@ export function WorkspacePreview() {
           </div>
         </div>
 
-        {/* Falling MIDI Notes Stage */}
-        <div className="relative h-64 overflow-hidden bg-[#050608] sm:h-72">
-          {/* Subtle octave grid lines */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-15"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px)',
-              backgroundSize: `${(7 / Math.max(1, keyLayout.whiteKeyCount)) * 100}% 100%`,
-            }}
-            aria-hidden="true"
-          />
-
-          {/* Falling note bars */}
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {visibleFallingNotes.map((item, idx) => {
-              const color = getNoteColor(item.note, item.velocity, item.hand);
-              return (
-                <div
-                  key={`${item.note}-${item.startTime}-${idx}`}
-                  className="absolute -translate-x-1/2 rounded-[4px] border border-white/25"
-                  style={{
-                    left: `${item.centerPct}%`,
-                    width: `${item.widthPct}%`,
-                    bottom: `${item.bottomPct}%`,
-                    height: `${item.heightPct}%`,
-                    background: item.isActive
-                      ? `linear-gradient(to top, #ffffffcc, ${color}ee 35%, ${color}aa)`
-                      : `linear-gradient(to top, ${color}dd, ${color}66)`,
-                    boxShadow: activePreset.hasParticles
-                      ? item.isActive
-                        ? `0 0 22px ${color}`
-                        : `0 0 12px ${color}66`
-                      : 'none',
-                    opacity: item.black ? 0.92 : 1,
-                    zIndex: item.black ? 2 : 1,
-                  }}
-                />
-              );
-            })}
-          </div>
-
-          {/* Ambient glow bursts at hit-line for active notes */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16">
-            {activePreset.hasParticles
-              ? activeNoteEntries.map((entry) => {
-                  const pos = keyLayout.positionByNote.get(entry.note);
-                  if (!pos) return null;
-                  const color = getNoteColor(entry.note, entry.velocity, entry.hand);
-                  return (
-                    <span
-                      key={entry.note}
-                      className="absolute bottom-0 h-14 w-14 -translate-x-1/2 rounded-full blur-xl"
-                      style={{
-                        left: `${pos.centerPct}%`,
-                        backgroundColor: color,
-                        opacity: 0.35 + entry.velocity * 0.45,
-                      }}
-                    />
-                  );
-                })
-              : null}
-          </div>
-
-          {/* Sustain pedal aura ribbon */}
-          {sustainVisible ? (
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-10 transition-opacity duration-150"
-              style={{
-                background: `linear-gradient(to top, ${activeAccentColor}33, transparent)`,
-              }}
-              aria-hidden="true"
-            />
-          ) : null}
-
-          {/* Idle overlay tip */}
-          {player.status === 'idle' && activeNoteEntries.length === 0 ? (
-            <div className="pointer-events-none relative flex h-full items-center justify-center px-6">
-              <span className="rounded-md border border-white/[0.08] bg-[#090b0e]/85 px-3 py-1.5 font-mono text-[11px] text-zinc-400 backdrop-blur-sm">
-                {t.studio.stageIdleHint}
-              </span>
-            </div>
-          ) : null}
-
-          {/* Elemental Hit-Line */}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[2px] transition-all duration-300"
-            style={{
-              background: `linear-gradient(to right, transparent, ${activeAccentColor}, ${activePreset.secondaryColor}, ${activeAccentColor}, transparent)`,
-              boxShadow: activePreset.hasParticles
-                ? `0 0 14px ${activeAccentColor}, 0 0 28px ${activeAccentColor}66`
-                : 'none',
-            }}
-            aria-hidden="true"
-          />
-        </div>
+        <VisualizerCanvas
+          frameState={frameState}
+          idleOverlay={
+            player.status === 'idle' && activeNoteEntries.length === 0 ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
+                <span className="rounded-md border border-white/[0.08] bg-[#090b0e]/85 px-3 py-1.5 font-mono text-[11px] text-zinc-400 backdrop-blur-sm">
+                  {t.studio.stageIdleHint}
+                </span>
+              </div>
+            ) : null
+          }
+        />
 
         {/* Interactive Piano Keyboard */}
         <div className="bg-[#090b0e] px-2 pt-0 pb-2">
@@ -328,6 +198,9 @@ export function WorkspacePreview() {
           </div>
         </div>
       </section>
+
+      {/* Theme & Elemental FX Controls */}
+      <ThemeSelector />
 
       {/* Song Library & Importer */}
       <SongLibrary
@@ -361,8 +234,6 @@ export function WorkspacePreview() {
         onToggleSustain={() => input.setSustain(!input.sustainActive)}
         lastNote={input.lastNote}
       />
-
-      <ThemeSelector />
 
       {/* Build Stages Summary */}
       <section className="rounded-xl border border-white/[0.08] bg-[#11141a] p-4 sm:p-5">

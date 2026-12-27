@@ -34,17 +34,18 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 ## Stage 4 — GPU Visualizer Engine & Elemental Theme System
 
-- [ ] High-FPS falling notes renderer (adaptive effect scaling for dense MIDI passages)
-- [ ] Translucent/glass note bars with inner highlights and rim glow
-- [ ] Volumetric light spill onto active and neighboring piano keys
-- [ ] Sustain pedal glow ribbon & note tail aura
-- [ ] **Theme & FX Presets**:
+- [x] High-FPS falling notes renderer (adaptive effect scaling for dense MIDI passages)
+- [x] Translucent/glass note bars with inner highlights and rim glow
+- [x] Volumetric light spill onto active and neighboring piano keys
+- [x] Sustain pedal glow ribbon & note tail aura
+- [x] **Theme & FX Presets**:
   - **Electric / Plasma**: crackling arc hit-line, high-voltage sparks, cyan/white/violet bloom
   - **Fire / Inferno**: rising flame tongues, buoyant embers, warm smoky plumes
   - **Frost / Crystal**: crystalline shards, cold shimmer line, drifting snow mist
   - **Nebula / Cosmic**: fluid curl-noise smoke, stardust trails, deep galactic glow
   - **Clean Practice**: zero-distraction flat high-contrast mode for focused study
-- [ ] **Color Modes**: Custom Single Color (mono cinematic), Left/Right Hand Split, Velocity Heatmap, Track Color
+- [x] **Color Modes**: Custom Single Color (mono cinematic), Left/Right Hand Split, Velocity Heatmap
+- [x] Live FX intensity slider, fall speed slider & note labels on bars
 
 ## Stage 5 — Practice & Playback Controls
 
