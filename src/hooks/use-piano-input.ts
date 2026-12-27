@@ -156,13 +156,13 @@ export function usePianoInput(options: UsePianoInputOptions = {}) {
         return;
       }
 
-      if (event.code === 'ArrowLeft' && !event.shiftKey) {
+      if (event.code === 'ArrowLeft' && event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) shiftOctave(-1);
         return;
       }
 
-      if (event.code === 'ArrowRight' && !event.shiftKey) {
+      if (event.code === 'ArrowRight' && event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) shiftOctave(1);
         return;

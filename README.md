@@ -75,6 +75,10 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 - **MIDI & Audio**: Web MIDI API, `@tonejs/midi`, Web Audio API / SoundFont sampler
 - **Notation (Stage 7)**: OpenSheetMusicDisplay / VexFlow
 
+## Feedback & Contributions
+
+Found a bug or have an idea for a new FX theme, piano voice, or learning feature? Open an issue via our structured [GitHub Issue Templates](https://github.com/DimasNuryadin/keyflow/issues/new/choose).
+
 ## License
 
 MIT — see [LICENSE](./LICENSE).

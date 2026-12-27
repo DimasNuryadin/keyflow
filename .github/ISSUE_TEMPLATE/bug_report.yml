@@ -1,0 +1,55 @@
+name: Bug Report
+description: Report a bug, visual glitch, or MIDI/audio issue in Keyflow
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **Keyflow**! Please fill out the details below so we can reproduce and fix this quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly (e.g. piano key didn't light up, MIDI file failed to load, audio crackled).
+      placeholder: Expected X to happen, but Y happened instead...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Keyflow
+        2. Load MIDI file / select theme...
+        3. Click Play
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Visualizer / Elemental FX
+        - Piano Keyboard / Input (QWERTY / Web MIDI)
+        - MIDI File Import / Parser
+        - Audio / Piano Voices
+        - Practice Mode / Learning Tools
+        - Grand Staff Sheet Music / Video Export
+        - UI / Layout / Mobile
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & Device
+      placeholder: Chrome 130 on Windows 11, Safari on iPhone, etc.
+    validations:
+      required: false
+  - type: input
+    id: midi-device
+    attributes:
+      label: MIDI Keyboard (if used)
+      placeholder: None / QWERTY, Yamaha P-125, Arturia KeyLab, etc.
+    validations:
+      required: false

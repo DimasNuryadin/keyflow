@@ -7,6 +7,7 @@ import {
   Globe,
   GraduationCap,
   Keyboard,
+  MessageSquarePlus,
   Music2,
   Pause,
   Play,
@@ -195,13 +196,13 @@ export function WorkspacePreview() {
         return;
       }
 
-      if (event.shiftKey && event.code === 'ArrowLeft') {
+      if (!event.shiftKey && event.code === 'ArrowLeft') {
         event.preventDefault();
         player.seek(player.currentTime - 5);
         return;
       }
 
-      if (event.shiftKey && event.code === 'ArrowRight') {
+      if (!event.shiftKey && event.code === 'ArrowRight') {
         event.preventDefault();
         player.seek(player.currentTime + 5);
         return;
@@ -557,6 +558,19 @@ export function WorkspacePreview() {
             );
           })}
 
+          <a
+            href="https://github.com/DimasNuryadin/keyflow/issues/new/choose"
+            target="_blank"
+            rel="noreferrer"
+            title={
+              locale === 'id' ? 'Kirim masukan / lapor bug' : 'Send feedback / report bug'
+            }
+            aria-label={locale === 'id' ? 'Kirim masukan' : 'Send feedback'}
+            className="hidden h-8 w-8 items-center justify-center rounded-md text-[#858996] transition-colors hover:bg-white/[0.06] hover:text-[#e8e4dc] sm:inline-flex"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+
           <button
             type="button"
             onClick={() => setShowShortcuts((prev) => !prev)}
@@ -645,6 +659,26 @@ export function WorkspacePreview() {
                       ? 'Drop file .mid langsung ke layar, atau mainkan tuts di bawah'
                       : 'Drop any .mid file right onto the stage, or play the keys below'}
                   </p>
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#858996]">
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-[#e8e4dc]">
+                        Space
+                      </kbd>
+                      {locale === 'id' ? 'Putar/Jeda' : 'Play/Pause'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-[#e8e4dc]">
+                        ← / →
+                      </kbd>
+                      {locale === 'id' ? '−/+5d' : '−/+5s'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-[#e8e4dc]">
+                        ?
+                      </kbd>
+                      {locale === 'id' ? 'Semua shortcut' : 'All shortcuts'}
+                    </span>
+                  </div>
                 </div>
               ) : null
             }
@@ -708,6 +742,16 @@ export function WorkspacePreview() {
             )}
           >
             {input.sustainActive ? t.input.sustainOn : t.input.sustainOff}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowShortcuts(true)}
+            className="hidden shrink-0 items-center gap-1 font-mono text-[10px] text-[#858996] transition-colors hover:text-[#e8e4dc] sm:inline-flex"
+          >
+            <kbd className="rounded bg-white/[0.08] px-1 py-0.5 text-[9px] text-[#e8e4dc]">
+              ?
+            </kbd>
+            <span>Shortcut</span>
           </button>
           {activeNoteEntries.length > 0 ? (
             <>
@@ -788,8 +832,12 @@ export function WorkspacePreview() {
                   desc: locale === 'id' ? 'Ulang dari awal' : 'Restart from beginning',
                 },
                 {
-                  keys: 'Shift + ← / →',
+                  keys: '← / →',
                   desc: locale === 'id' ? 'Lompat −5d / +5d' : 'Seek −5s / +5s',
+                },
+                {
+                  keys: 'Shift + ← / →',
+                  desc: locale === 'id' ? 'Geser oktaf QWERTY' : 'Shift QWERTY octave',
                 },
                 {
                   keys: '↑ / ↓',
@@ -809,10 +857,6 @@ export function WorkspacePreview() {
                 {
                   keys: 'Shift (tahan)',
                   desc: locale === 'id' ? 'Pedal sustain' : 'Hold sustain pedal',
-                },
-                {
-                  keys: '← / →',
-                  desc: locale === 'id' ? 'Geser oktaf QWERTY' : 'Shift QWERTY octave',
                 },
                 {
                   keys: 'Z–M / Q–P',

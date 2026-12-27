@@ -1,0 +1,37 @@
+name: Feature Request / Saran Fitur
+description: Suggest a new feature, elemental FX theme, piano voice, or learning tool
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **Keyflow** even better? Share your suggestion below!
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Elemental FX / Visual Theme
+        - Piano Sound / Audio Engine
+        - Music Learning / Theory Tools
+        - Practice Controls (Wait Mode, Loop, etc.)
+        - Sheet Music / Export
+        - General UX / Idea
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your idea
+      description: Tell us what you'd like Keyflow to do and why it would help.
+      placeholder: It would be awesome if Keyflow could...
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference or inspiration (optional)
+      placeholder: Link to a video, app, or screenshot if you have one.
+    validations:
+      required: false
