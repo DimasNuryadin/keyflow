@@ -14,7 +14,9 @@ import {
   Globe,
   GraduationCap,
   Keyboard,
+  Maximize2,
   MessageSquarePlus,
+  Minimize2,
   Music2,
   Pause,
   Play,
@@ -33,7 +35,9 @@ import { SheetMusicView } from '@/components/studio/sheet-music-view';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
 import { VisualizerCanvas } from '@/components/studio/visualizer-canvas';
+import type { VisualizerFrameState } from '@/lib/visualizer-engine';
 import { KeyflowLogo } from '@/components/ui/keyflow-logo';
+import { useFullscreen } from '@/hooks/use-fullscreen';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
 import { usePianoInput } from '@/hooks/use-piano-input';
 import { useVideoExport } from '@/hooks/use-video-export';
@@ -74,6 +78,7 @@ export function WorkspacePreview() {
   const player = useMidiPlayer();
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
   const videoExport = useVideoExport();
+  const fullscreen = useFullscreen();
 
   const [rangeId, setRangeId] = useState<KeyboardRangeId>('auto');
   const [labelMode, setLabelMode] = useState<KeyLabelMode>('cOnly');
@@ -91,6 +96,7 @@ export function WorkspacePreview() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const dragDepthRef = useRef(0);
+  const frameStateRef = useRef<VisualizerFrameState | null>(null);
 
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasRef.current = canvas;
@@ -360,6 +366,10 @@ export function WorkspacePreview() {
     ],
   );
 
+  useEffect(() => {
+    frameStateRef.current = frameState;
+  }, [frameState]);
+
   const toggleDrawer = (id: Exclude<DrawerId, null>) => {
     setActiveDrawer((prev) => (prev === id ? null : id));
   };
@@ -546,7 +556,11 @@ export function WorkspacePreview() {
               if (videoExport.isRecording) {
                 videoExport.stopRecording();
               } else {
-                videoExport.startRecording(canvasRef.current, player.song.title);
+                videoExport.startRecording(
+                  canvasRef.current,
+                  player.song.title,
+                  () => frameStateRef.current ?? frameState,
+                );
               }
             }}
             title={t.notation.exportVideo}
@@ -611,6 +625,43 @@ export function WorkspacePreview() {
           >
             <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
+
+          {fullscreen.isSupported ? (
+            <button
+              type="button"
+              onClick={() => void fullscreen.toggleFullscreen()}
+              title={
+                fullscreen.isFullscreen
+                  ? locale === 'id'
+                    ? 'Keluar layar penuh'
+                    : 'Exit fullscreen'
+                  : locale === 'id'
+                    ? 'Layar penuh'
+                    : 'Fullscreen'
+              }
+              aria-label={
+                fullscreen.isFullscreen
+                  ? locale === 'id'
+                    ? 'Keluar layar penuh'
+                    : 'Exit fullscreen'
+                  : locale === 'id'
+                    ? 'Layar penuh'
+                    : 'Fullscreen'
+              }
+              className={cn(
+                'inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors active:scale-95 sm:h-8 sm:w-8',
+                fullscreen.isFullscreen
+                  ? 'bg-white/[0.12] text-[#e8e4dc]'
+                  : 'text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+              )}
+            >
+              {fullscreen.isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
 
           <button
             type="button"
@@ -1124,6 +1175,36 @@ export function WorkspacePreview() {
                       <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{locale === 'id' ? 'English (EN)' : 'Indonesia (ID)'}</span>
                     </button>
+                    {fullscreen.isSupported ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void fullscreen.toggleFullscreen();
+                          setActiveDrawer(null);
+                        }}
+                        className={cn(
+                          'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium',
+                          fullscreen.isFullscreen
+                            ? 'bg-[#e8e4dc] text-[#09090b]'
+                            : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.06]',
+                        )}
+                      >
+                        {fullscreen.isFullscreen ? (
+                          <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {fullscreen.isFullscreen
+                            ? locale === 'id'
+                              ? 'Keluar FS'
+                              : 'Exit FS'
+                            : locale === 'id'
+                              ? 'Layar penuh'
+                              : 'Fullscreen'}
+                        </span>
+                      </button>
+                    ) : null}
                     <a
                       href="https://github.com/DimasNuryadin/keyflow/issues/new/choose"
                       target="_blank"

@@ -107,6 +107,7 @@ export class PianoAudioEngine {
   private dryGain: GainNode | null = null;
   private wetGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
+  private streamDest: MediaStreamAudioDestinationNode | null = null;
   private hammerNoise: AudioBuffer | null = null;
   private liveVoices = new Map<number, ActiveVoice>();
   private playbackVoices: ActiveVoice[] = [];
@@ -152,6 +153,12 @@ export class PianoAudioEngine {
       convolver.connect(compressor);
       compressor.connect(master);
       master.connect(ctx.destination);
+
+      if (typeof ctx.createMediaStreamDestination === 'function') {
+        const dest = ctx.createMediaStreamDestination();
+        master.connect(dest);
+        this.streamDest = dest;
+      }
 
       const noiseLen = Math.floor(ctx.sampleRate * 0.035);
       const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
@@ -202,6 +209,15 @@ export class PianoAudioEngine {
 
   getVoice(): PianoVoiceId {
     return this.voiceId;
+  }
+
+  /**
+   * Returns a live stereo MediaStream containing all audio played by Keyflow
+   * (MIDI playback, QWERTY, Web MIDI, and metronome) for WebM video recording.
+   */
+  getAudioStream(): MediaStream | null {
+    this.ensureContext();
+    return this.streamDest?.stream ?? null;
   }
 
   setReverbMix(mix: number): void {
