@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { DesktopUpdater } from '@/components/desktop-updater';
 import { PwaRegistrar } from '@/components/pwa-registrar';
 import { I18nProvider } from '@/i18n/provider';
 import { ThemeProvider } from '@/themes/provider';
@@ -129,6 +130,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <ThemeProvider>
             {children}
             <PwaRegistrar />
+            <DesktopUpdater />
           </ThemeProvider>
         </I18nProvider>
       </body>

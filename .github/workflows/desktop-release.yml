@@ -60,10 +60,12 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('desktop-build-{0}', github.run_number) }}
           releaseName: "Keyflow Desktop ${{ github.ref_type == 'tag' && github.ref_name || format('Build #{0}', github.run_number) }}"
-          releaseBody: 'Automated desktop installers built from Keyflow source (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`).'
-          releaseDraft: true
+          releaseBody: 'Automated signed desktop installers built from Keyflow source (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`). Auto-updater uses `latest.json`.'
+          releaseDraft: ${{ github.ref_type != 'tag' }}
           prerelease: false
           args: ${{ matrix.args }}

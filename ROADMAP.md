@@ -106,3 +106,4 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] **Live MIDI Recorder & `.mid` Exporter** — zero-dependency SMF Format 0 encoder (`src/lib/midi-encoder.ts`); record from MIDI/QWERTY/touch, replay instantly with FX, and download `.mid`
 - [x] **Combo, Grade (`S / A / B / C`) & Summary Overlay** — live combo badge during playback plus end-of-song accuracy summary card
 - [x] **One-Click PWA Install Button** — captures `beforeinstallprompt` for instant Android / Chrome / Edge installation
+- [x] **Tauri v2 Auto-Updater** — signed GitHub Releases (`latest.json`) via `tauri-plugin-updater` + `TAURI_SIGNING_PRIVATE_KEY` secret and in-app update toast (`DesktopUpdater`)
