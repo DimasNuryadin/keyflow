@@ -204,15 +204,17 @@ export function PianoKeyboard({
               {displayLabel ? (
                 <span
                   className={cn(
-                    'pointer-events-none font-mono leading-none font-medium',
+                    'pointer-events-none font-mono leading-none font-semibold',
                     whiteKeyCount > 36 ? 'text-[8px]' : 'text-[10px]',
-                    active
-                      ? 'text-zinc-950'
-                      : labelMode === 'qwerty'
-                        ? 'rounded bg-black/10 px-1 py-0.5 text-zinc-800'
+                    labelMode === 'qwerty'
+                      ? active
+                        ? 'rounded border border-zinc-900/40 bg-zinc-950/90 px-1 py-0.5 text-[9px] text-white shadow-sm'
+                        : 'rounded border border-zinc-400/70 bg-white/95 px-1 py-0.5 text-[9px] text-zinc-900 shadow-sm'
+                      : active
+                        ? 'text-zinc-950'
                         : isMiddleC
                           ? 'font-semibold text-zinc-900'
-                          : 'text-zinc-500',
+                          : 'font-medium text-zinc-500',
                   )}
                 >
                   {displayLabel}
@@ -267,7 +269,14 @@ export function PianoKeyboard({
               }}
             >
               {qwertyLabel ? (
-                <span className="pointer-events-none font-mono text-[8px] leading-none font-medium text-zinc-400">
+                <span
+                  className={cn(
+                    'pointer-events-none rounded border px-1 py-0.5 font-mono text-[8px] leading-none font-semibold',
+                    active
+                      ? 'border-white/60 bg-white text-zinc-950'
+                      : 'border-white/25 bg-zinc-800/95 text-zinc-100',
+                  )}
+                >
                   {qwertyLabel}
                 </span>
               ) : null}

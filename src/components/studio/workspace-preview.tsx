@@ -1030,6 +1030,27 @@ export function WorkspacePreview() {
           >
             {input.sustainActive ? t.input.sustainOn : t.input.sustainOff}
           </button>
+          <span className="hidden h-3 w-px bg-white/[0.08] md:inline-block" />
+          <button
+            type="button"
+            onClick={() =>
+              setLabelMode((prev) => (prev === 'qwerty' ? 'cOnly' : 'qwerty'))
+            }
+            title={
+              locale === 'id'
+                ? 'Tampilkan huruf keyboard komputer di tuts piano'
+                : 'Show computer keyboard letters on piano keys'
+            }
+            className={cn(
+              'hidden shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors md:inline-flex',
+              labelMode === 'qwerty'
+                ? 'bg-[#e8e4dc] text-[#09090b]'
+                : 'bg-white/[0.06] text-[#858996] hover:bg-white/[0.1] hover:text-[#e8e4dc]',
+            )}
+          >
+            <Keyboard className="h-3 w-3" aria-hidden="true" />
+            <span>QWERTY</span>
+          </button>
           {settings.colorMode === 'handSplit' ? (
             <div className="hidden items-center gap-2 text-[10px] font-medium md:inline-flex">
               <span className="inline-flex items-center gap-1 text-[#e8e4dc]">

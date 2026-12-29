@@ -13,9 +13,13 @@ export type PianoVoiceId =
   | 'customSf2'
   | 'concertGrand'
   | 'brightGrand'
+  | 'warmGrand'
   | 'felt'
   | 'upright'
+  | 'honkyTonk'
+  | 'harpsichord'
   | 'rhodes'
+  | 'wurlitzer'
   | 'celesta';
 
 export interface PianoVoicePreset {
@@ -55,6 +59,14 @@ export const PIANO_VOICE_PRESETS: PianoVoicePreset[] = [
     defaultReverb: 0.22,
   },
   {
+    id: 'warmGrand',
+    labelId: 'Mellow Grand',
+    labelEn: 'Mellow Grand',
+    descriptionId: 'Gaya Bösendorfer bulat, gelap & resonansi panjang',
+    descriptionEn: 'Bösendorfer-style dark, velvety tone with long sustain',
+    defaultReverb: 0.34,
+  },
+  {
     id: 'felt',
     labelId: 'Felt Piano',
     labelEn: 'Felt Piano',
@@ -71,12 +83,36 @@ export const PIANO_VOICE_PRESETS: PianoVoicePreset[] = [
     defaultReverb: 0.16,
   },
   {
+    id: 'honkyTonk',
+    labelId: 'Honky-Tonk',
+    labelEn: 'Honky-Tonk',
+    descriptionId: 'Piano vintage detuned untuk ragtime, jazz & retro',
+    descriptionEn: 'Classic detuned saloon upright for ragtime & vintage jazz',
+    defaultReverb: 0.2,
+  },
+  {
+    id: 'harpsichord',
+    labelId: 'Harpsichord',
+    labelEn: 'Harpsichord',
+    descriptionId: 'Petikan senar Baroque cerah (cocok untuk Bach & klasik)',
+    descriptionEn: 'Crisp plucked Baroque strings ideal for Bach & classics',
+    defaultReverb: 0.26,
+  },
+  {
     id: 'rhodes',
     labelId: 'Electric Rhodes',
     labelEn: 'Electric Rhodes',
     descriptionId: 'Electric piano klasik dengan bell-tine & tremolo',
     descriptionEn: 'Classic electric piano with bell tine & subtle tremolo',
     defaultReverb: 0.3,
+  },
+  {
+    id: 'wurlitzer',
+    labelId: 'Wurlitzer EP',
+    labelEn: 'Wurlitzer EP',
+    descriptionId: 'Electric reed piano hangat & punchy gaya soul/pop',
+    descriptionEn: 'Warm barky reed electric piano for soul, lo-fi & pop',
+    defaultReverb: 0.26,
   },
   {
     id: 'celesta',
@@ -537,6 +573,55 @@ export class PianoAudioEngine {
       osc3Level = 0.18 * vel;
       hammerLevel = 0.04 * vel;
       tremoloDepth = isDensePlayback ? 0 : 0.22;
+    } else if (voice === 'warmGrand') {
+      baseDecay = 3.4 - pitchNorm * 1.65;
+      attackTime = 0.014;
+      cutoffBase = 520 + vel * 2400 + pitchNorm * 950;
+      cutoffTail = 280 + pitchNorm * 520;
+      unisonDetune = 1.4;
+      osc1Type = 'triangle';
+      osc2Mult = 2.0005;
+      osc2Level = 0.18 * vel;
+      osc3Mult = 3.001;
+      osc3Level = 0.04 * vel;
+      hammerLevel = 0.06 * vel;
+    } else if (voice === 'honkyTonk') {
+      baseDecay = 2.1 - pitchNorm * 1.1;
+      attackTime = 0.006;
+      cutoffBase = 1100 + vel * 5800 + pitchNorm * 1800;
+      cutoffTail = 520 + pitchNorm * 900;
+      unisonDetune = 14.5;
+      osc1Type = 'sawtooth';
+      osc2Mult = 2.007;
+      osc2Level = 0.28 * vel;
+      osc3Mult = 3.011;
+      osc3Level = 0.12 * vel;
+      hammerLevel = 0.14 * vel;
+    } else if (voice === 'harpsichord') {
+      baseDecay = 1.5 - pitchNorm * 0.75;
+      attackTime = 0.002;
+      cutoffBase = 3600 + vel * 7200 + pitchNorm * 2200;
+      cutoffTail = 1400 + pitchNorm * 1100;
+      unisonDetune = 2.4;
+      osc1Type = 'sawtooth';
+      osc2Mult = 2.0;
+      osc2Level = 0.36 * vel;
+      osc3Mult = 4.0;
+      osc3Level = 0.16 * vel;
+      hammerLevel = 0.18 * vel;
+    } else if (voice === 'wurlitzer') {
+      baseDecay = 2.7 - pitchNorm * 1.25;
+      attackTime = 0.005;
+      cutoffBase = 780 + vel * 3400 + pitchNorm * 1300;
+      cutoffTail = 420 + pitchNorm * 720;
+      unisonDetune = 1.8;
+      osc1Type = 'square';
+      osc2Mult = 2.0;
+      osc2Level = 0.14 * vel;
+      osc3Mult = 3.0;
+      osc3Level = 0.08 * vel;
+      hammerLevel = 0.07 * vel;
+      tremoloDepth = isDensePlayback ? 0 : 0.34;
     } else if (voice === 'celesta') {
       baseDecay = 2.4 - pitchNorm * 1.0;
       attackTime = 0.003;
@@ -556,7 +641,11 @@ export class PianoAudioEngine {
         ? Math.min(baseDecay, Math.max(0.08, autoDurationSeconds + 0.26))
         : baseDecay;
     const peakGain =
-      (voice === 'brightGrand' ? vel * 0.22 : vel * 0.4) * (isDensePlayback ? 0.72 : 1);
+      (voice === 'brightGrand' || voice === 'harpsichord' || voice === 'honkyTonk'
+        ? vel * 0.22
+        : voice === 'wurlitzer'
+          ? vel * 0.24
+          : vel * 0.4) * (isDensePlayback ? 0.72 : 1);
 
     const env = context.createGain();
     env.gain.setValueAtTime(0.0001, now);
