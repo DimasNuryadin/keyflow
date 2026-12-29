@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { PwaRegistrar } from '@/components/pwa-registrar';
 import { I18nProvider } from '@/i18n/provider';
 import { ThemeProvider } from '@/themes/provider';
 import './globals.css';
@@ -125,7 +126,10 @@ export default function RootLayout({ children }: RootLayoutProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
         />
         <I18nProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            {children}
+            <PwaRegistrar />
+          </ThemeProvider>
         </I18nProvider>
       </body>
     </html>

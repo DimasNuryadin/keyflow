@@ -97,6 +97,32 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     root.style.setProperty('--kf-accent-secondary', activeSecondaryColor);
   }, [activeAccentColor, activeSecondaryColor]);
 
+  // Apply shareable FX URL parameters (e.g. `?fx=fire&c=38bdf8&key=laser&note=glass&cm=mono`)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fx = params.get('fx') as VisualThemeId | null;
+    const color = params.get('c');
+    const key = params.get('key') as KeyStyleId | null;
+    const note = params.get('note') as NoteStyleId | null;
+    const cm = params.get('cm') as ColorModeId | null;
+    if (!fx && !color && !key && !note && !cm) return;
+
+    updateSettings((prev) => ({
+      ...prev,
+      ...(fx && fx in VISUAL_THEME_PRESETS ? { themeId: fx } : {}),
+      ...(color && /^[0-9a-f]{6}$/i.test(color)
+        ? { customPrimaryColor: `#${color}` }
+        : {}),
+      ...(key && ['laser', 'neon', 'flame', 'minimal'].includes(key)
+        ? { keyStyle: key }
+        : {}),
+      ...(note && ['glass', 'neon', 'solid', 'plasma'].includes(note)
+        ? { noteStyle: note }
+        : {}),
+      ...(cm && ['mono', 'handSplit', 'velocity'].includes(cm) ? { colorMode: cm } : {}),
+    }));
+  }, [updateSettings]);
+
   // Deliberately preserve `customPrimaryColor` so users can render ANY effect in ANY color!
   const setThemeId = useCallback(
     (themeId: VisualThemeId) => {

@@ -1,10 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { BarChart3, Compass, GraduationCap, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import {
+  BarChart3,
+  Check,
+  Compass,
+  GraduationCap,
+  RefreshCw,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import type { SongAnalytics } from '@/lib/analytics-store';
+import { getPianoAudioEngine } from '@/lib/piano-engine';
 import {
   CIRCLE_OF_FIFTHS,
   createRandomDrill,
@@ -25,6 +34,47 @@ interface LearningPanelProps {
 }
 
 type LearningTab = 'theory' | 'heatmap' | 'drill';
+type DrillMode = 'chord' | 'scale' | 'ear';
+
+interface ScalePreset {
+  id: string;
+  name: string;
+  rootPc: number;
+  intervals: number[];
+}
+
+interface IntervalDef {
+  semitones: number;
+  nameId: string;
+  nameEn: string;
+}
+
+interface EarQuestion {
+  rootMidi: number;
+  targetSemitones: number;
+  choices: number[];
+}
+
+const SCALE_PRESETS: ScalePreset[] = [
+  { id: 'c-maj', name: 'C Major', rootPc: 0, intervals: [0, 2, 4, 5, 7, 9, 11, 12] },
+  { id: 'g-maj', name: 'G Major', rootPc: 7, intervals: [0, 2, 4, 5, 7, 9, 11, 12] },
+  { id: 'f-maj', name: 'F Major', rootPc: 5, intervals: [0, 2, 4, 5, 7, 9, 11, 12] },
+  { id: 'a-min', name: 'A Minor', rootPc: 9, intervals: [0, 2, 3, 5, 7, 8, 10, 12] },
+  { id: 'd-min', name: 'D Minor', rootPc: 2, intervals: [0, 2, 3, 5, 7, 8, 10, 12] },
+  { id: 'c-penta', name: 'C Pentatonic', rootPc: 0, intervals: [0, 2, 4, 7, 9, 12] },
+  { id: 'a-blues', name: 'A Blues', rootPc: 9, intervals: [0, 3, 5, 6, 7, 10, 12] },
+];
+
+const INTERVAL_DEFS: IntervalDef[] = [
+  { semitones: 2, nameId: 'Mayor ke-2', nameEn: 'Major 2nd' },
+  { semitones: 3, nameId: 'Minor ke-3', nameEn: 'Minor 3rd' },
+  { semitones: 4, nameId: 'Mayor ke-3', nameEn: 'Major 3rd' },
+  { semitones: 5, nameId: 'Perfect ke-4', nameEn: 'Perfect 4th' },
+  { semitones: 7, nameId: 'Perfect ke-5', nameEn: 'Perfect 5th' },
+  { semitones: 9, nameId: 'Mayor ke-6', nameEn: 'Major 6th' },
+  { semitones: 10, nameId: 'Minor ke-7', nameEn: 'Minor 7th' },
+  { semitones: 12, nameId: 'Oktaf', nameEn: 'Octave' },
+];
 
 const INITIAL_DRILL: PracticeDrill = {
   id: '0-1 · 3 · 5',
@@ -33,8 +83,28 @@ const INITIAL_DRILL: PracticeDrill = {
   targetPitchClasses: [0, 4, 7],
 };
 
+const INITIAL_EAR: EarQuestion = {
+  rootMidi: 60,
+  targetSemitones: 7,
+  choices: [3, 4, 5, 7],
+};
+
+function createEarQuestion(): EarQuestion {
+  const pool = INTERVAL_DEFS.map((i) => i.semitones);
+  const target = pool[Math.floor(Math.random() * pool.length)] ?? 7;
+  const rootMidi = 55 + Math.floor(Math.random() * 13); // G3..G4
+  const distractors = pool
+    .filter((s) => s !== target)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 3);
+  const choices = [target, ...distractors].sort((a, b) => a - b);
+  return { rootMidi, targetSemitones: target, choices };
+}
+
 /**
- * Compact Music Theory, Error Heatmap & Chord Drill panel crafted for the Inspector Drawer.
+ * Music Academy panel inside the Inspector Drawer:
+ * Live Chord/Key + Circle of Fifths, Per-Measure Error Heatmap, and a
+ * 3-mode Trainer (Chord Drill, Scale Run, and live Interval Ear Training).
  */
 export function LearningPanel({
   song,
@@ -44,10 +114,23 @@ export function LearningPanel({
   onSeekToMeasure,
   onResetAnalytics,
 }: LearningPanelProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [tab, setTab] = useState<LearningTab>('theory');
+  const [drillMode, setDrillMode] = useState<DrillMode>('chord');
+
+  // Chord Drill state
   const [drill, setDrill] = useState<PracticeDrill>(INITIAL_DRILL);
   const [drillStreak, setDrillStreak] = useState(0);
+
+  // Scale Trainer state
+  const [scaleId, setScaleId] = useState<string>(SCALE_PRESETS[0]!.id);
+  const [scaleStep, setScaleStep] = useState(0);
+  const [lastMatchedPc, setLastMatchedPc] = useState<number | null>(null);
+
+  // Ear Training state
+  const [earQuestion, setEarQuestion] = useState<EarQuestion>(INITIAL_EAR);
+  const [earPicked, setEarPicked] = useState<number | null>(null);
+  const [earStreak, setEarStreak] = useState(0);
 
   const detectedChord = useMemo(() => detectChord(activeNotes), [activeNotes]);
   const songKey = useMemo(() => detectSongKey(song.notes), [song.notes]);
@@ -62,11 +145,67 @@ export function LearningPanel({
     return drill.targetPitchClasses.every((pc) => activePitchClasses.has(pc));
   }, [activePitchClasses, drill.targetPitchClasses]);
 
+  const activeScale = useMemo(
+    () => SCALE_PRESETS.find((s) => s.id === scaleId) ?? SCALE_PRESETS[0]!,
+    [scaleId],
+  );
+  const scaleTargets = useMemo(
+    () => activeScale.intervals.map((iv) => (activeScale.rootPc + iv) % 12),
+    [activeScale],
+  );
+  const expectedScalePc = scaleTargets[scaleStep] ?? null;
+
+  // Advance Scale Trainer cleanly when user plays the next target pitch class
+  const scaleCompleted = scaleStep >= scaleTargets.length;
+  if (
+    tab === 'drill' &&
+    drillMode === 'scale' &&
+    !scaleCompleted &&
+    expectedScalePc !== null &&
+    activePitchClasses.has(expectedScalePc) &&
+    lastMatchedPc !== expectedScalePc
+  ) {
+    setLastMatchedPc(expectedScalePc);
+    setScaleStep((prev) => prev + 1);
+  } else if (
+    lastMatchedPc !== null &&
+    !activePitchClasses.has(lastMatchedPc) &&
+    tab === 'drill' &&
+    drillMode === 'scale'
+  ) {
+    setLastMatchedPc(null);
+  }
+
+  const playEarInterval = useCallback((question: EarQuestion) => {
+    const engine = getPianoAudioEngine();
+    engine.playNote(question.rootMidi, 0.78, 0.65);
+    window.setTimeout(() => {
+      engine.playNote(question.rootMidi + question.targetSemitones, 0.78, 0.85);
+    }, 520);
+  }, []);
+
   const handleNextDrill = () => {
     if (drillMatches) {
       setDrillStreak((prev) => prev + 1);
     }
     setDrill((prev) => createRandomDrill(prev.id));
+  };
+
+  const handleAnswerEar = (semitones: number) => {
+    if (earPicked !== null) return;
+    setEarPicked(semitones);
+    if (semitones === earQuestion.targetSemitones) {
+      setEarStreak((prev) => prev + 1);
+    } else {
+      setEarStreak(0);
+    }
+  };
+
+  const handleNextEar = () => {
+    const next = createEarQuestion();
+    setEarQuestion(next);
+    setEarPicked(null);
+    playEarInterval(next);
   };
 
   const totalMeasures = Math.max(
@@ -95,6 +234,12 @@ export function LearningPanel({
       icon: <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />,
     },
   ];
+
+  const getIntervalLabel = (semitones: number): string => {
+    const def = INTERVAL_DEFS.find((d) => d.semitones === semitones);
+    if (!def) return `${semitones} st`;
+    return locale === 'id' ? def.nameId : def.nameEn;
+  };
 
   return (
     <div className="space-y-4 border-t border-white/[0.065] pt-4">
@@ -315,45 +460,212 @@ export function LearningPanel({
         </div>
       ) : null}
 
-      {/* Tab 3: Chord Drill */}
+      {/* Tab 3: Multi-Mode Music Academy Trainer (Chord / Scale / Ear) */}
       {tab === 'drill' ? (
-        <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="text-[11px] text-[#858996]">
-                {t.learning.drillPromptLabel.toLowerCase()}
-              </span>
-              <p className="mt-1 font-mono text-2xl font-semibold text-[#e8e4dc]">
-                {drill.label}
-              </p>
-              <p className="mt-0.5 font-mono text-[11px] text-[#858996]">
-                {drill.hint} ·{' '}
-                {drill.targetPitchClasses.map(pitchClassToName).join(' - ')}
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
+            {(
+              [
+                { id: 'chord', label: 'Chord' },
+                { id: 'scale', label: locale === 'id' ? 'Tangga' : 'Scale' },
+                { id: 'ear', label: locale === 'id' ? 'Telinga' : 'Ear' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setDrillMode(m.id)}
+                className={cn(
+                  'rounded-md py-1 text-[11px] font-medium transition-colors',
+                  drillMode === m.id
+                    ? 'bg-white/[0.14] text-[#e8e4dc]'
+                    : 'text-[#858996] hover:text-[#e8e4dc]',
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {drillMode === 'chord' ? (
+            <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] text-[#858996]">
+                    {t.learning.drillPromptLabel.toLowerCase()}
+                  </span>
+                  <p className="mt-1 font-mono text-2xl font-semibold text-[#e8e4dc]">
+                    {drill.label}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#858996]">
+                    {drill.hint} ·{' '}
+                    {drill.targetPitchClasses.map(pitchClassToName).join(' - ')}
+                  </p>
+                </div>
+                <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[11px] text-[#e8e4dc]">
+                  {drillStreak}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {drillMatches ? (
+                  <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-200">
+                    {t.learning.drillCorrect}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[#858996]">
+                    {t.learning.chordHint}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleNextDrill}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 py-1.5 text-xs font-medium text-[#09090b] transition-transform hover:bg-white active:scale-95"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.learning.nextDrill}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {drillMode === 'scale' ? (
+            <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  value={scaleId}
+                  onChange={(event) => {
+                    setScaleId(event.target.value);
+                    setScaleStep(0);
+                    setLastMatchedPc(null);
+                  }}
+                  aria-label={locale === 'id' ? 'Pilih tangga nada' : 'Choose scale'}
+                  className="rounded-md bg-black/35 px-2.5 py-1 text-xs font-medium text-[#e8e4dc] focus:outline-none"
+                >
+                  {SCALE_PRESETS.map((s) => (
+                    <option key={s.id} value={s.id} className="bg-[#0b0c10]">
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScaleStep(0);
+                    setLastMatchedPc(null);
+                  }}
+                  className="rounded-md px-2 py-1 text-[11px] text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {scaleTargets.map((pc, idx) => {
+                  const done = idx < scaleStep;
+                  const current = idx === scaleStep;
+                  return (
+                    <span
+                      key={`${pc}-${idx}`}
+                      className={cn(
+                        'inline-flex h-8 min-w-[30px] items-center justify-center rounded-md px-2 font-mono text-xs font-semibold transition-all',
+                        done
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : current
+                            ? 'bg-[#e8e4dc] text-[#09090b] ring-2 ring-white/40'
+                            : 'bg-black/35 text-[#858996]',
+                      )}
+                    >
+                      {done ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        pitchClassToName(pc)
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] text-[#858996]">
+                {scaleCompleted
+                  ? locale === 'id'
+                    ? `Selesai! ${activeScale.name} dikuasai — klik Reset untuk ulang.`
+                    : `Complete! ${activeScale.name} nailed — click Reset to repeat.`
+                  : locale === 'id'
+                    ? `Tekan tuts ${pitchClassToName(expectedScalePc ?? 0)} di piano / MIDI / QWERTY.`
+                    : `Play ${pitchClassToName(expectedScalePc ?? 0)} on piano / MIDI / QWERTY.`}
               </p>
             </div>
-            <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[11px] text-[#e8e4dc]">
-              {drillStreak}
-            </span>
-          </div>
+          ) : null}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            {drillMatches ? (
-              <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-200">
-                {t.learning.drillCorrect}
-              </span>
-            ) : (
-              <span className="text-[11px] text-[#858996]">{t.learning.chordHint}</span>
-            )}
+          {drillMode === 'ear' ? (
+            <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => playEarInterval(earQuestion)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 py-1.5 text-xs font-medium text-[#09090b] transition-transform hover:bg-white active:scale-95"
+                >
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{locale === 'id' ? 'Putar Interval' : 'Play Interval'}</span>
+                </button>
+                <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[11px] text-[#e8e4dc]">
+                  {earStreak}
+                </span>
+              </div>
 
-            <button
-              type="button"
-              onClick={handleNextDrill}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 py-1.5 text-xs font-medium text-[#09090b] transition-transform hover:bg-white active:scale-95"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.learning.nextDrill}</span>
-            </button>
-          </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {earQuestion.choices.map((semitones) => {
+                  const isCorrect = semitones === earQuestion.targetSemitones;
+                  const isSelected = earPicked === semitones;
+                  return (
+                    <button
+                      key={semitones}
+                      type="button"
+                      onClick={() => handleAnswerEar(semitones)}
+                      className={cn(
+                        'rounded-lg px-2.5 py-2 text-xs font-medium transition-colors',
+                        earPicked === null
+                          ? 'bg-black/35 text-[#e8e4dc] hover:bg-white/[0.1]'
+                          : isCorrect
+                            ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                            : isSelected
+                              ? 'bg-rose-500/25 text-rose-200'
+                              : 'bg-black/20 text-[#858996]/60',
+                      )}
+                    >
+                      {getIntervalLabel(semitones)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#858996]">
+                  {earPicked === null
+                    ? locale === 'id'
+                      ? 'Dengarkan 2 nada lalu tebak jaraknya.'
+                      : 'Listen to the 2 notes and identify the interval.'
+                    : earPicked === earQuestion.targetSemitones
+                      ? locale === 'id'
+                        ? 'Tepat!'
+                        : 'Correct!'
+                      : `${locale === 'id' ? 'Jawaban' : 'Answer'}: ${getIntervalLabel(earQuestion.targetSemitones)}`}
+                </span>
+                {earPicked !== null ? (
+                  <button
+                    type="button"
+                    onClick={handleNextEar}
+                    className="inline-flex items-center gap-1 rounded-md bg-white/[0.1] px-2.5 py-1 font-medium text-[#e8e4dc] hover:bg-white/[0.18]"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <span>{locale === 'id' ? 'Lanjut' : 'Next'}</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileMusic, Hand } from 'lucide-react';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
@@ -44,6 +44,20 @@ function stepToY(diatonicStep: number, clef: 'treble' | 'bass'): number {
  * Synchronized scrolling Grand Staff (Treble + Bass clef) notation view.
  * Includes smart auto-fingering hints (`1–5`) and click-to-edit manual overrides.
  */
+const FINGERING_KEY_PREFIX = 'keyflow:fingering:v1:';
+
+function loadSavedFingerings(songId: string): Map<string, number> {
+  if (typeof window === 'undefined') return new Map();
+  try {
+    const raw = window.localStorage.getItem(`${FINGERING_KEY_PREFIX}${songId}`);
+    if (!raw) return new Map();
+    const entries = JSON.parse(raw) as Array<[string, number]>;
+    return new Map(entries);
+  } catch {
+    return new Map();
+  }
+}
+
 export function SheetMusicView({
   song,
   currentTime,
@@ -61,6 +75,14 @@ export function SheetMusicView({
   const [manualFingerings, setManualFingerings] = useState<Map<string, number>>(
     () => new Map(),
   );
+
+  // Hydrate persisted manual fingerings whenever active song changes
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setManualFingerings(loadSavedFingerings(song.id));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [song.id]);
 
   const autoFingerings = useMemo(
     () =>
@@ -111,6 +133,14 @@ export function SheetMusicView({
       if (current === undefined) next.set(key, 1);
       else if (current < 5) next.set(key, current + 1);
       else next.delete(key);
+      try {
+        window.localStorage.setItem(
+          `${FINGERING_KEY_PREFIX}${song.id}`,
+          JSON.stringify(Array.from(next.entries())),
+        );
+      } catch {
+        // Ignore quota errors gracefully.
+      }
       return next;
     });
   };

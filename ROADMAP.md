@@ -85,3 +85,10 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] **Persistent Local Song Library (`IndexedDB`)** — uploaded `.mid` / `.midi` / `.musicxml` / `.xml` songs automatically persist across refreshes with delete support
 - [x] **Saved FX Presets (`localStorage`)** — 4 curated built-in combos (_Blue Fire_, _Golden Hour_, _Cyan Smoke_, _Crimson Rush_) plus custom user-saved presets
 - [x] **WebM Export Piano Sync (`canvas-keyboard.ts`)** — incandescent pressed-key gradient & cross-seam `screen` light spill matching the live piano UI
+
+## Stage 11 — Offline PWA, Music Academy & Sharing
+
+- [x] **PWA Offline Mode (`public/sw.js`)** — production-only service worker caching app shell & all 21 Yamaha C5 Salamander MP3 samples for offline playback
+- [x] **Multi-Mode Music Academy (`LearningPanel`)** — added **Scale Trainer** (7 scales) & live **Interval Ear Training** played on Yamaha C5 alongside Chord Drill
+- [x] **Persistent Manual Fingering (`localStorage`)** — custom finger overrides (`1–5`) survive page refreshes per song
+- [x] **Shareable FX Links** — copy one-click URLs (`?fx=...&c=...&key=...&note=...&cm=...`) to share exact visual combos

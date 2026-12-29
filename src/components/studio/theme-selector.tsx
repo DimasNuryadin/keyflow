@@ -3,11 +3,13 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookmarkPlus,
+  Check,
   Cloud,
   CloudFog,
   Flame,
   Minus,
   Moon,
+  Share2,
   Snowflake,
   Sparkles,
   Sun,
@@ -74,6 +76,23 @@ export function ThemeSelector() {
     customFxPresetsStore.getServerSnapshot,
   );
   const [presetName, setPresetName] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const handleCopyShareLink = async () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('fx', settings.themeId);
+    url.searchParams.set('c', activeAccentColor.replace('#', ''));
+    url.searchParams.set('key', settings.keyStyle);
+    url.searchParams.set('note', settings.noteStyle);
+    url.searchParams.set('cm', settings.colorMode);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedShare(true);
+      window.setTimeout(() => setCopiedShare(false), 1800);
+    } catch {
+      // Clipboard unavailable.
+    }
+  };
 
   const applyPreset = (preset: FxPresetItem) => {
     setThemeId(preset.themeId);
@@ -118,9 +137,31 @@ export function ThemeSelector() {
     <div className="space-y-5">
       {/* 0. Quick Studio & Saved FX Presets */}
       <div className="space-y-2.5">
-        <span className="block text-xs font-medium text-[#e8e4dc]">
-          {locale === 'id' ? 'Preset favorit' : 'Favorite presets'}
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-[#e8e4dc]">
+            {locale === 'id' ? 'Preset favorit' : 'Favorite presets'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopyShareLink()}
+            className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 text-[10px] font-medium text-[#e8e4dc] transition-colors hover:bg-white/[0.12]"
+          >
+            {copiedShare ? (
+              <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            ) : (
+              <Share2 className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>
+              {copiedShare
+                ? locale === 'id'
+                  ? 'Tersalin!'
+                  : 'Copied!'
+                : locale === 'id'
+                  ? 'Bagikan'
+                  : 'Share'}
+            </span>
+          </button>
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {allPresets.map((preset) => (
             <div
