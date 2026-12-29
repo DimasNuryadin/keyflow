@@ -73,4 +73,4 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] **Real Acoustic Grand Piano** — Yamaha C5 Salamander sampled piano (~1.5 MB progressive load with instant synthesis fallback)
 - [x] **MusicXML Importer** (`.xml` / `.musicxml`) supporting parts, multi-staff hand mapping, chords, rests, tempo, and tied notes
 - [x] **Custom SoundFont 2 (`.sf2`) Upload** — zero-dependency RIFF/sfbk parser, lazy AudioBuffer cache, stereo panning, looping, ADSR envelopes & multi-preset selector
-- [ ] Optional future upgrade: Tauri desktop packaging
+- [x] **Tauri v2 Desktop Packaging (Offline Bundle + GitHub Actions)** — `src-tauri/` scaffold, conditional static export (`npm run build:desktop`), and cloud release workflow for Windows (`.exe`/`.msi`), macOS (`.dmg`), and Linux (`.AppImage`/`.deb`)

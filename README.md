@@ -73,6 +73,16 @@ See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage
 | Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done   |
 | Stage 7 | Sheet Music Sync (Grand Staff), Fingering Editor & WebM Video Export                   | Done   |
 | Stage 8 | Real Yamaha C5 Grand Piano Sampler (Salamander) & MusicXML (`.xml` / `.musicxml`)      | Done   |
+| Stage 9 | Custom SoundFont 2 (`.sf2`) Upload, fBm FX Engine & Tauri v2 Cloud Desktop Builds      | Done   |
+
+## Desktop App (Tauri v2)
+
+Keyflow ships with an offline-bundle **Tauri v2** configuration in `src-tauri/` and a GitHub Actions workflow (`.github/workflows/desktop-release.yml`) that builds native installers in the cloud — no local Rust setup required:
+
+1. Push a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`), **or**
+2. Go to **GitHub → Actions → Desktop Release (Tauri) → Run workflow**.
+
+Installers for **Windows (`.exe`/`.msi`)**, **macOS (`.dmg`)**, and **Linux (`.AppImage`/`.deb`)** are automatically attached as a draft GitHub Release.
 
 ## Tech Stack (Planned)
 

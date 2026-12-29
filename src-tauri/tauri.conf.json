@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Keyflow",
+  "version": "0.1.0",
+  "identifier": "id.web.dimasdev.keyflow",
+  "build": {
+    "beforeDevCommand": "npm run dev -- -p 3001",
+    "devUrl": "http://localhost:3001",
+    "beforeBuildCommand": "npm run build:desktop",
+    "frontendDist": "../out"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Keyflow — MIDI Piano Visualizer & Learning Studio",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "backgroundColor": "#040406"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Music",
+    "shortDescription": "Modern MIDI & MusicXML piano visualizer and interactive music learning studio.",
+    "longDescription": "Play any MIDI, MusicXML, or custom SoundFont 2 (.sf2) file with 9 color-customizable fBm FX, real Yamaha C5 samples, Web MIDI support, Wait Mode, and Grand Staff sheet music sync.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

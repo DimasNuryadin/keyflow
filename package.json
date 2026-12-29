@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:desktop": "node -e \"process.env.TAURI_BUILD='1'; require('child_process').execSync('next build', {stdio:'inherit'})\"",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
