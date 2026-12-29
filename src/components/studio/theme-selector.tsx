@@ -1,21 +1,24 @@
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BookmarkPlus,
   Check,
   Cloud,
   CloudFog,
   Flame,
+  ImagePlus,
   Minus,
   Moon,
   Share2,
   Snowflake,
   Sparkles,
   Sun,
+  Video,
   X,
   Zap,
 } from 'lucide-react';
+import type { ExportResolution } from '@/hooks/use-video-export';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import {
@@ -23,6 +26,7 @@ import {
   customFxPresetsStore,
   type FxPresetItem,
 } from '@/lib/fx-presets-store';
+import type { BackdropMode } from '@/lib/visualizer-engine';
 import {
   COLOR_SWATCHES,
   KEY_STYLE_ORDER,
@@ -47,14 +51,35 @@ const THEME_ICONS: Record<VisualThemeId, ReactNode> = {
 
 const COLOR_MODES: ColorModeId[] = ['mono', 'handSplit', 'velocity'];
 
+export interface CreatorStudioProps {
+  backdropMode: BackdropMode;
+  backdropFileName: string | null;
+  backdropDim: number;
+  exportResolution: ExportResolution;
+  exportWatermark: string;
+  exportIncludePiano: boolean;
+  onChangeBackdropMode: (mode: BackdropMode) => void;
+  onUploadBackdropImage: (file: File) => void;
+  onClearBackdropImage: () => void;
+  onChangeBackdropDim: (dim: number) => void;
+  onChangeExportResolution: (res: ExportResolution) => void;
+  onChangeExportWatermark: (text: string) => void;
+  onChangeExportIncludePiano: (include: boolean) => void;
+}
+
+interface ThemeSelectorProps {
+  creator?: CreatorStudioProps;
+}
+
 /**
  * Decoupled FX studio controls inside the Inspector Drawer:
  * pick ANY effect (Fire, Light, Smoke, Aurora, Sky, Shadow, Electric, Frost, Clean)
  * and independently pick ANY color (e.g. Blue Fire), Key Style (Laser/Neon/Flame/Minimal),
- * and Note Style (Glass/Neon/Solid/Plasma).
+ * Note Style (Glass/Neon/Solid/Plasma), and YouTube Creator cover/export settings.
  */
-export function ThemeSelector() {
+export function ThemeSelector({ creator }: ThemeSelectorProps) {
   const { locale, t } = useI18n();
+  const backdropInputRef = useRef<HTMLInputElement | null>(null);
   const {
     settings,
     activeAccentColor,
@@ -455,6 +480,171 @@ export function ThemeSelector() {
           </span>
         </button>
       </div>
+
+      {/* 6. Creator Studio (Backdrop Image, Chroma Key, 1080p60 & Watermark) */}
+      {creator ? (
+        <div className="space-y-3.5 border-t border-white/[0.065] pt-4">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#e8e4dc]">
+            <Video className="h-3.5 w-3.5 text-[#858996]" aria-hidden="true" />
+            <span>
+              {locale === 'id' ? 'Kreator & rekam video' : 'Creator & video export'}
+            </span>
+          </span>
+
+          {/* Stage Backdrop Mode */}
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
+            {(
+              [
+                { id: 'dark', label: locale === 'id' ? 'Gelap' : 'Dark' },
+                { id: 'chroma', label: 'Green' },
+                { id: 'image', label: locale === 'id' ? 'Gambar' : 'Image' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => creator.onChangeBackdropMode(opt.id)}
+                className={cn(
+                  'rounded-md py-1.5 text-[11px] font-medium transition-colors',
+                  creator.backdropMode === opt.id
+                    ? 'bg-[#e8e4dc] text-[#09090b]'
+                    : 'text-[#858996] hover:text-[#e8e4dc]',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {creator.backdropMode === 'image' ? (
+            <div className="space-y-2 rounded-lg bg-[#13151b] p-2.5">
+              <input
+                ref={backdropInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) creator.onUploadBackdropImage(file);
+                  event.target.value = '';
+                }}
+              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => backdropInputRef.current?.click()}
+                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md bg-white/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-[#e8e4dc] hover:bg-white/[0.14]"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {creator.backdropFileName ??
+                      (locale === 'id' ? 'Pilih gambar latar…' : 'Choose backdrop…')}
+                  </span>
+                </button>
+                {creator.backdropFileName ? (
+                  <button
+                    type="button"
+                    onClick={creator.onClearBackdropImage}
+                    aria-label={locale === 'id' ? 'Hapus gambar' : 'Remove backdrop'}
+                    className="shrink-0 rounded-md p-1.5 text-[#858996] hover:bg-white/[0.08] hover:text-rose-300"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              <label className="block space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#858996]">
+                  <span>{locale === 'id' ? 'Gelapkan latar' : 'Backdrop dim'}</span>
+                  <span className="font-mono text-[#e8e4dc]">
+                    {Math.round(creator.backdropDim * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.92}
+                  step={0.04}
+                  value={creator.backdropDim}
+                  onChange={(event) =>
+                    creator.onChangeBackdropDim(Number(event.target.value))
+                  }
+                  className="kf-slider w-full"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {creator.backdropMode === 'chroma' ? (
+            <p className="text-[10px] text-emerald-300/90">
+              {locale === 'id'
+                ? 'Latar hijau murni (#00FF00) siap untuk Chroma Key di CapCut / Premiere.'
+                : 'Pure green screen (#00FF00) ready for Chroma Key in CapCut / Premiere.'}
+            </p>
+          ) : null}
+
+          {/* Export Resolution (720p60 vs 1080p60) */}
+          <div className="space-y-1.5">
+            <span className="block text-[11px] text-[#858996]">
+              {locale === 'id' ? 'Resolusi rekaman' : 'Export resolution'}
+            </span>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#13151b] p-1">
+              {(['720p', '1080p'] as const).map((res) => (
+                <button
+                  key={res}
+                  type="button"
+                  onClick={() => creator.onChangeExportResolution(res)}
+                  className={cn(
+                    'rounded-md py-1.5 font-mono text-[11px] font-medium transition-colors',
+                    creator.exportResolution === res
+                      ? 'bg-[#e8e4dc] text-[#09090b]'
+                      : 'text-[#858996] hover:text-[#e8e4dc]',
+                  )}
+                >
+                  {`${res}60`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Custom Channel Watermark */}
+          <label className="block space-y-1.5">
+            <span className="block text-[11px] text-[#858996]">
+              {locale === 'id'
+                ? 'Watermark channel (kosong = tanpa)'
+                : 'Channel watermark (blank = hidden)'}
+            </span>
+            <input
+              type="text"
+              maxLength={32}
+              value={creator.exportWatermark}
+              onChange={(event) => creator.onChangeExportWatermark(event.target.value)}
+              placeholder="@YourChannel"
+              className="w-full rounded-md bg-[#13151b] px-2.5 py-1.5 text-[11px] text-[#e8e4dc] placeholder:text-[#858996]/60 focus:ring-1 focus:ring-white/20 focus:outline-none"
+            />
+          </label>
+
+          {/* Toggle Piano Keybed in Video Export */}
+          <button
+            type="button"
+            onClick={() =>
+              creator.onChangeExportIncludePiano(!creator.exportIncludePiano)
+            }
+            className={cn(
+              'flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors',
+              creator.exportIncludePiano
+                ? 'bg-white/[0.1] text-[#e8e4dc] ring-1 ring-white/[0.18]'
+                : 'bg-[#13151b] text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]',
+            )}
+          >
+            <span>
+              {locale === 'id' ? 'Piano di video rekaman' : 'Include piano in export'}
+            </span>
+            <span className="font-mono text-[10px]">
+              {creator.exportIncludePiano ? 'On' : 'Off'}
+            </span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

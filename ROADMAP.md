@@ -92,3 +92,10 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] **Multi-Mode Music Academy (`LearningPanel`)** — 5 complete trainers: **Chord Drill**, **Scale Trainer** (7 scales), **Arpeggio Trainer** (7 patterns), **Sight-Reading** (real Treble/Bass SVG staff), & live **Interval Ear Training** played on Yamaha C5
 - [x] **Persistent Manual Fingering (`localStorage`)** — custom finger overrides (`1–5`) survive page refreshes per song
 - [x] **Shareable FX Links** — copy one-click URLs (`?fx=...&c=...&key=...&note=...&cm=...`) to share exact visual combos
+
+## Stage 12 — YouTube Creator & Cover Studio
+
+- [x] **1080p60 / 720p60 WebM Video Export** — upgraded composite exporter with selectable resolution & higher bitrate (`11 Mbps` at 1080p60)
+- [x] **Chroma Key (_Green Screen_) Mode** — pure `#00FF00` background + toggleable on-video piano keybed for seamless overlays in CapCut / Premiere / DaVinci Resolve
+- [x] **Custom Stage Backdrop Image** — local `object-fit: cover` cover image with adjustable dimming slider (live & inside exported WebM)
+- [x] **Custom Channel Watermark** — editable handle rendered crisply in recorded `.webm` videos (leave blank to hide)

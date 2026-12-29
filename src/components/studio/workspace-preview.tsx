@@ -35,12 +35,12 @@ import { SheetMusicView } from '@/components/studio/sheet-music-view';
 import { SongLibrary } from '@/components/studio/song-library';
 import { ThemeSelector } from '@/components/studio/theme-selector';
 import { VisualizerCanvas } from '@/components/studio/visualizer-canvas';
-import type { VisualizerFrameState } from '@/lib/visualizer-engine';
+import type { BackdropMode, VisualizerFrameState } from '@/lib/visualizer-engine';
 import { KeyflowLogo } from '@/components/ui/keyflow-logo';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
 import { usePianoInput } from '@/hooks/use-piano-input';
-import { useVideoExport } from '@/hooks/use-video-export';
+import { useVideoExport, type ExportResolution } from '@/hooks/use-video-export';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import {
@@ -85,6 +85,49 @@ export function WorkspacePreview() {
   const [activeDrawer, setActiveDrawer] = useState<DrawerId>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  // Creator Studio / YouTube Cover settings
+  const [backdropMode, setBackdropMode] = useState<BackdropMode>('dark');
+  const [backdropImage, setBackdropImage] = useState<HTMLImageElement | null>(null);
+  const [backdropFileName, setBackdropFileName] = useState<string | null>(null);
+  const [backdropDim, setBackdropDim] = useState(0.62);
+  const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
+  const [exportWatermark, setExportWatermark] = useState('Keyflow');
+  const [exportIncludePiano, setExportIncludePiano] = useState(true);
+  const backdropUrlRef = useRef<string | null>(null);
+
+  const handleUploadBackdropImage = useCallback((file: File) => {
+    if (backdropUrlRef.current) {
+      URL.revokeObjectURL(backdropUrlRef.current);
+    }
+    const url = URL.createObjectURL(file);
+    backdropUrlRef.current = url;
+    const img = new Image();
+    img.onload = () => {
+      setBackdropImage(img);
+      setBackdropFileName(file.name);
+      setBackdropMode('image');
+    };
+    img.src = url;
+  }, []);
+
+  const handleClearBackdropImage = useCallback(() => {
+    if (backdropUrlRef.current) {
+      URL.revokeObjectURL(backdropUrlRef.current);
+      backdropUrlRef.current = null;
+    }
+    setBackdropImage(null);
+    setBackdropFileName(null);
+    setBackdropMode('dark');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (backdropUrlRef.current) {
+        URL.revokeObjectURL(backdropUrlRef.current);
+      }
+    };
+  }, []);
 
   const isNarrowScreen = useSyncExternalStore(
     subscribeNarrowScreen,
@@ -348,11 +391,17 @@ export function WorkspacePreview() {
       fxIntensity: settings.fxIntensity,
       lookaheadSeconds: settings.lookaheadSeconds,
       showNoteLabelsOnBars: settings.showNoteLabelsOnBars,
+      backdropMode,
+      backdropImage,
+      backdropDim,
     }),
     [
       activeAccentColor,
       activeSecondaryColor,
       activePreset,
+      backdropDim,
+      backdropImage,
+      backdropMode,
       input.activeNotes,
       player.currentTime,
       player.currentTimeRef,
@@ -569,6 +618,11 @@ export function WorkspacePreview() {
                   canvasRef.current,
                   player.song.title,
                   () => frameStateRef.current ?? frameState,
+                  {
+                    resolution: exportResolution,
+                    watermark: exportWatermark,
+                    includePiano: exportIncludePiano,
+                  },
                 );
               }
             }}
@@ -1026,7 +1080,25 @@ export function WorkspacePreview() {
           </div>
 
           <div className="space-y-4 p-4">
-            {activeDrawer === 'theme' ? <ThemeSelector /> : null}
+            {activeDrawer === 'theme' ? (
+              <ThemeSelector
+                creator={{
+                  backdropMode,
+                  backdropFileName,
+                  backdropDim,
+                  exportResolution,
+                  exportWatermark,
+                  exportIncludePiano,
+                  onChangeBackdropMode: setBackdropMode,
+                  onUploadBackdropImage: handleUploadBackdropImage,
+                  onClearBackdropImage: handleClearBackdropImage,
+                  onChangeBackdropDim: setBackdropDim,
+                  onChangeExportResolution: setExportResolution,
+                  onChangeExportWatermark: setExportWatermark,
+                  onChangeExportIncludePiano: setExportIncludePiano,
+                }}
+              />
+            ) : null}
 
             {activeDrawer === 'library' ? (
               <SongLibrary

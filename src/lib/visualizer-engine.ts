@@ -11,6 +11,8 @@ import type {
   VisualThemePreset,
 } from '@/types/theme';
 
+export type BackdropMode = 'dark' | 'chroma' | 'image';
+
 export interface VisualizerFrameState {
   song: MidiSong;
   currentTime: number;
@@ -34,6 +36,9 @@ export interface VisualizerFrameState {
   fxIntensity: number;
   lookaheadSeconds: number;
   showNoteLabelsOnBars: boolean;
+  backdropMode?: BackdropMode;
+  backdropImage?: HTMLImageElement | null;
+  backdropDim?: number;
 }
 
 type ParticleKind = 'spark' | 'ember' | 'shard' | 'dust' | 'flame' | 'bokeh' | 'star';
@@ -1016,9 +1021,38 @@ export class KeyflowVisualizerEngine {
       state.endNote,
     );
 
-    // 1. Pitch-black stage void
-    ctx.fillStyle = '#030305';
-    ctx.fillRect(0, 0, width, height);
+    // 1. Stage backdrop (dark void, pure chroma green screen, or custom cover image)
+    if (state.backdropMode === 'chroma') {
+      ctx.fillStyle = '#00ff00';
+      ctx.fillRect(0, 0, width, height);
+    } else if (
+      state.backdropMode === 'image' &&
+      state.backdropImage &&
+      state.backdropImage.complete &&
+      state.backdropImage.naturalWidth > 0
+    ) {
+      const img = state.backdropImage;
+      const imgRatio = img.naturalWidth / img.naturalHeight;
+      const canvasRatio = width / Math.max(1, height);
+      let drawW = width;
+      let drawH = height;
+      let drawX = 0;
+      let drawY = 0;
+      if (imgRatio > canvasRatio) {
+        drawW = height * imgRatio;
+        drawX = (width - drawW) / 2;
+      } else {
+        drawH = width / imgRatio;
+        drawY = (height - drawH) / 2;
+      }
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      const dim = Math.max(0, Math.min(0.92, state.backdropDim ?? 0.62));
+      ctx.fillStyle = `rgba(4, 4, 6, ${dim})`;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      ctx.fillStyle = '#030305';
+      ctx.fillRect(0, 0, width, height);
+    }
 
     // 2. O(log N + K) visible window lookup
     const windowStart = time;
@@ -1090,8 +1124,10 @@ export class KeyflowVisualizerEngine {
       (targetPresence - this.fxPresence) * Math.min(1, safeDt * lerpSpeed);
     if (this.fxPresence < 0.005) this.fxPresence = 0;
 
-    // 4. Atmospheric sky / aurora / golden-hour horizon backdrop
-    this.renderAtmosphereBackdrop(ctx, width, height, state, this.fxPresence);
+    // 4. Atmospheric sky / aurora / golden-hour horizon backdrop (skip on chroma key)
+    if (state.backdropMode !== 'chroma') {
+      this.renderAtmosphereBackdrop(ctx, width, height, state, this.fxPresence);
+    }
 
     // 5. Crisp octave guide lines + Middle C dashed hand split line
     ctx.lineWidth = 1;
