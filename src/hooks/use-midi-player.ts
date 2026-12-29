@@ -19,6 +19,12 @@ import {
 } from '@/lib/piano-engine';
 import type { SamplerProgress } from '@/lib/salamander-sampler';
 import type { CustomSf2Status } from '@/lib/sf2-sampler';
+import {
+  deleteSavedSong,
+  listSavedSongs,
+  saveUploadedSong,
+  type SavedSongEntry,
+} from '@/lib/song-store';
 import type {
   ActiveNoteState,
   HandAssignment,
@@ -78,6 +84,7 @@ export function useMidiPlayer() {
   const [mutedTracks, setMutedTracks] = useState<Set<number>>(() => new Set());
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
   const [importError, setImportError] = useState<string | null>(null);
+  const [savedSongs, setSavedSongs] = useState<SavedSongEntry[]>([]);
 
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [loopStart, setLoopStart] = useState<number | null>(null);
@@ -166,6 +173,16 @@ export function useMidiPlayer() {
 
   useEffect(() => {
     return getPianoAudioEngine().subscribeCustomSf2(setSf2Status);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void listSavedSongs().then((rows) => {
+      if (active) setSavedSongs(rows);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const measureDuration = useMemo(() => {
@@ -560,15 +577,12 @@ export function useMidiPlayer() {
       }
 
       try {
-        if (isXml) {
-          const text = await file.text();
-          const parsed = parseMusicXml(text, file.name);
-          loadSong(parsed);
-        } else {
-          const buffer = await file.arrayBuffer();
-          const parsed = parseMidiFile(buffer, file.name);
-          loadSong(parsed);
-        }
+        const parsed = isXml
+          ? parseMusicXml(await file.text(), file.name)
+          : parseMidiFile(await file.arrayBuffer(), file.name);
+        loadSong(parsed);
+        await saveUploadedSong(parsed);
+        setSavedSongs(await listSavedSongs());
       } catch (error) {
         const message =
           error instanceof Error ? error.message : 'Unable to parse score file.';
@@ -577,6 +591,19 @@ export function useMidiPlayer() {
     },
     [loadSong],
   );
+
+  const loadSavedSong = useCallback(
+    (id: string) => {
+      const match = savedSongs.find((entry) => entry.id === id);
+      if (match) loadSong(match.song);
+    },
+    [loadSong, savedSongs],
+  );
+
+  const removeSavedSong = useCallback(async (id: string) => {
+    await deleteSavedSong(id);
+    setSavedSongs(await listSavedSongs());
+  }, []);
 
   const toggleTrackMute = useCallback((trackIndex: number) => {
     setMutedTracks((prev) => {
@@ -746,6 +773,7 @@ export function useMidiPlayer() {
 
   return {
     demoSongs,
+    savedSongs,
     song,
     status,
     currentTime,
@@ -783,6 +811,8 @@ export function useMidiPlayer() {
     seek,
     seekToMeasure,
     loadDemoSong,
+    loadSavedSong,
+    removeSavedSong,
     importMidiFile,
     toggleTrackMute,
     toggleHandMute,

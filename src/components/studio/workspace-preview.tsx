@@ -1031,12 +1031,19 @@ export function WorkspacePreview() {
             {activeDrawer === 'library' ? (
               <SongLibrary
                 demoSongs={player.demoSongs}
+                savedSongs={player.savedSongs}
                 activeSong={player.song}
                 mutedTracks={player.mutedTracks}
                 mutedHands={player.mutedHands}
                 importError={player.importError}
                 onSelectDemo={(id) => {
                   player.loadDemoSong(id);
+                }}
+                onSelectSaved={(id) => {
+                  player.loadSavedSong(id);
+                }}
+                onDeleteSaved={(id) => {
+                  void player.removeSavedSong(id);
                 }}
                 onImportFile={player.importMidiFile}
                 onToggleTrackMute={player.toggleTrackMute}

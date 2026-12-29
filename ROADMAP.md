@@ -38,12 +38,17 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] Translucent/glass note bars with inner highlights and rim glow
 - [x] Volumetric light spill onto active and neighboring piano keys
 - [x] Sustain pedal glow ribbon & note tail aura
-- [x] **Theme & FX Presets**:
-  - **Electric / Plasma**: crackling arc hit-line, high-voltage sparks, cyan/white/violet bloom
-  - **Fire / Inferno**: rising flame tongues, buoyant embers, warm smoky plumes
-  - **Frost / Crystal**: crystalline shards, cold shimmer line, drifting snow mist
-  - **Nebula / Cosmic**: fluid curl-noise smoke, stardust trails, deep galactic glow
-  - **Clean Practice**: zero-distraction flat high-contrast mode for focused study
+- [x] **Decoupled 9-Theme fBm FX Engine** (any effect + any color, e.g., Blue Fire):
+  - **Fire / Api**: turbulent fBm flame tongues, dense micro-ember clouds, curling heat smoke & comet wisps
+  - **Light / Cahaya**: volumetric diagonal/vertical god-rays, warm horizon glow & 4-point optical diffraction star glints
+  - **Smoke / Asap**: billowing domain-warped fBm theater vapor with zero circular blobs
+  - **Shadow / Bayangan**: velvety dark obsidian fBm ink clouds with colored rim halos
+  - **Aurora**: undulating multi-band northern-lights curtains & stardust
+  - **Sky / Langit**: twilight atmospheric gradient & twinkling stars
+  - **Electric / Listrik**: full-width plasma corona beam, forked lightning arcs & high-voltage sparks
+  - **Frost / Es**: crystalline diamond shards & cold fBm mist
+  - **Clean**: zero-distraction flat high-contrast mode for focused study
+- [x] **Independent Key Styles (`laser` / `neon` / `flame` / `minimal`) & Note Bar Styles (`glass` / `neon` / `solid` / `plasma`)**
 - [x] **Color Modes**: Custom Single Color (mono cinematic), Left/Right Hand Split, Velocity Heatmap
 - [x] Live FX intensity slider, fall speed slider & note labels on bars
 
@@ -74,3 +79,9 @@ Every completed stage is verified locally, then committed and pushed as a milest
 - [x] **MusicXML Importer** (`.xml` / `.musicxml`) supporting parts, multi-staff hand mapping, chords, rests, tempo, and tied notes
 - [x] **Custom SoundFont 2 (`.sf2`) Upload** — zero-dependency RIFF/sfbk parser, lazy AudioBuffer cache, stereo panning, looping, ADSR envelopes & multi-preset selector
 - [x] **Tauri v2 Desktop Packaging (Offline Bundle + GitHub Actions)** — `src-tauri/` scaffold, conditional static export (`npm run build:desktop`), and cloud release workflow for Windows (`.exe`/`.msi`), macOS (`.dmg`), and Linux (`.AppImage`/`.deb`)
+
+## Stage 10 — Persistence, Presets & Export Parity
+
+- [x] **Persistent Local Song Library (`IndexedDB`)** — uploaded `.mid` / `.midi` / `.musicxml` / `.xml` songs automatically persist across refreshes with delete support
+- [x] **Saved FX Presets (`localStorage`)** — 4 curated built-in combos (_Blue Fire_, _Golden Hour_, _Cyan Smoke_, _Crimson Rush_) plus custom user-saved presets
+- [x] **WebM Export Piano Sync (`canvas-keyboard.ts`)** — incandescent pressed-key gradient & cross-seam `screen` light spill matching the live piano UI

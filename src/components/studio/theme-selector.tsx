@@ -1,6 +1,8 @@
 'use client';
 
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  BookmarkPlus,
   Cloud,
   CloudFog,
   Flame,
@@ -9,11 +11,16 @@ import {
   Snowflake,
   Sparkles,
   Sun,
+  X,
   Zap,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
+import {
+  BUILT_IN_FX_PRESETS,
+  customFxPresetsStore,
+  type FxPresetItem,
+} from '@/lib/fx-presets-store';
 import {
   COLOR_SWATCHES,
   KEY_STYLE_ORDER,
@@ -61,10 +68,121 @@ export function ThemeSelector() {
     setShowNoteLabelsOnBars,
   } = useTheme();
 
+  const savedPresets = useSyncExternalStore(
+    customFxPresetsStore.subscribe,
+    customFxPresetsStore.getSnapshot,
+    customFxPresetsStore.getServerSnapshot,
+  );
+  const [presetName, setPresetName] = useState('');
+
+  const applyPreset = (preset: FxPresetItem) => {
+    setThemeId(preset.themeId);
+    setColorMode(preset.colorMode);
+    setCustomPrimaryColor(preset.customPrimaryColor);
+    setLeftHandColor(preset.leftHandColor);
+    setRightHandColor(preset.rightHandColor);
+    setKeyStyle(preset.keyStyle);
+    setNoteStyle(preset.noteStyle);
+    setFxIntensity(preset.fxIntensity);
+    setLookaheadSeconds(preset.lookaheadSeconds);
+  };
+
+  const handleSavePreset = () => {
+    const label = presetName.trim();
+    if (!label) return;
+    const entry: FxPresetItem = {
+      id: `user-${Date.now()}`,
+      name: label,
+      isBuiltIn: false,
+      themeId: settings.themeId,
+      colorMode: settings.colorMode,
+      customPrimaryColor: activeAccentColor,
+      leftHandColor: settings.leftHandColor,
+      rightHandColor: settings.rightHandColor,
+      keyStyle: settings.keyStyle,
+      noteStyle: settings.noteStyle,
+      fxIntensity: settings.fxIntensity,
+      lookaheadSeconds: settings.lookaheadSeconds,
+    };
+    customFxPresetsStore.set([entry, ...savedPresets].slice(0, 12));
+    setPresetName('');
+  };
+
+  const handleDeletePreset = (id: string) => {
+    customFxPresetsStore.set(savedPresets.filter((item) => item.id !== id));
+  };
+
+  const allPresets = [...BUILT_IN_FX_PRESETS, ...savedPresets];
+
   return (
     <div className="space-y-5">
+      {/* 0. Quick Studio & Saved FX Presets */}
+      <div className="space-y-2.5">
+        <span className="block text-xs font-medium text-[#e8e4dc]">
+          {locale === 'id' ? 'Preset favorit' : 'Favorite presets'}
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {allPresets.map((preset) => (
+            <div
+              key={preset.id}
+              className="inline-flex items-center rounded-full bg-[#13151b] ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.08]"
+            >
+              <button
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#e8e4dc]"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: preset.customPrimaryColor }}
+                  aria-hidden="true"
+                />
+                <span>{preset.name}</span>
+              </button>
+              {!preset.isBuiltIn ? (
+                <button
+                  type="button"
+                  onClick={() => handleDeletePreset(preset.id)}
+                  aria-label={locale === 'id' ? 'Hapus preset' : 'Delete preset'}
+                  className="pr-2 text-[#858996] hover:text-rose-300"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSavePreset();
+          }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            type="text"
+            value={presetName}
+            maxLength={24}
+            onChange={(event) => setPresetName(event.target.value)}
+            placeholder={
+              locale === 'id' ? 'Simpan preset saat ini…' : 'Save current combo…'
+            }
+            className="min-w-0 flex-1 rounded-md bg-[#13151b] px-2.5 py-1.5 text-[11px] text-[#e8e4dc] placeholder:text-[#858996]/70 focus:ring-1 focus:ring-white/20 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!presetName.trim()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-[#e8e4dc] transition-colors hover:bg-white/[0.14] disabled:opacity-40"
+          >
+            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{locale === 'id' ? 'Simpan' : 'Save'}</span>
+          </button>
+        </form>
+      </div>
+
       {/* 1. Effect Engine Grid (color-independent!) */}
-      <div>
+      <div className="border-t border-white/[0.065] pt-4">
         <p className="mb-2.5 text-xs text-[#858996]">
           {locale === 'id'
             ? 'Pilih efek bebas — warna bisa diganti apa saja (mis. Api warna Biru).'

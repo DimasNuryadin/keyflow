@@ -114,17 +114,23 @@ export function renderCanvasPiano(
     ctx.fillRect(x, y, width, railH);
   }
 
-  // White ivory keys
+  // White ivory keys with incandescent contact gradient matching live UI
   for (const key of keys) {
     if (key.isBlack) continue;
     const kx = x + key.whiteIndex * whiteW;
     const active = activeMap.get(key.note);
-    const pressOffset = active ? 2.5 : 0;
+    const pressOffset = active ? 2 : 0;
 
     const grad = ctx.createLinearGradient(0, keyTop, 0, keyTop + keyH);
-    if (active) {
+    if (active && state.keyStyle !== 'minimal') {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.14, state.secondaryColor);
+      grad.addColorStop(0.52, active.color);
+      grad.addColorStop(0.84, '#ebe6dd');
+      grad.addColorStop(1, '#d8d3c9');
+    } else if (active) {
       grad.addColorStop(0, active.color);
-      grad.addColorStop(0.32, '#f2eee6');
+      grad.addColorStop(0.45, '#f2eee6');
       grad.addColorStop(1, '#d2ccc2');
     } else {
       grad.addColorStop(0, '#d8d4cc');
@@ -144,36 +150,13 @@ export function renderCanvasPiano(
     ctx.fillStyle = 'rgba(90, 84, 76, 0.35)';
     ctx.fillRect(kx + 0.5, keyTop + keyH - 4, Math.max(1, whiteW - 1), 4);
 
-    // Subtle key shadow when unpressed
     if (!active) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
       ctx.fillRect(kx + 0.5, keyTop, Math.max(1, whiteW - 1), 5);
     } else {
-      // Bright elemental contact bar across top of pressed white key
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(kx + 0.5, keyTop + pressOffset, Math.max(1, whiteW - 1), 3);
+      ctx.fillRect(kx + 0.5, keyTop + pressOffset, Math.max(1, whiteW - 1), 3.5);
     }
-  }
-
-  // Soft elemental light spill radiating over nearby keys
-  if (state.themeId !== 'clean' && activeMap.size > 0) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const key of keys) {
-      const active = activeMap.get(key.note);
-      if (!active) continue;
-      const cx = key.isBlack
-        ? x + (key.whiteIndex + 1) * whiteW
-        : x + (key.whiteIndex + 0.5) * whiteW;
-      const radius = whiteW * (1.2 + active.velocity * 0.9);
-      const spill = ctx.createRadialGradient(cx, keyTop + 2, 0, cx, keyTop + 2, radius);
-      spill.addColorStop(0, active.color);
-      spill.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.26 * state.fxIntensity;
-      ctx.fillStyle = spill;
-      ctx.fillRect(cx - radius, keyTop, radius * 2, Math.min(keyH, radius));
-    }
-    ctx.restore();
   }
 
   // Black ebony keys
@@ -182,16 +165,17 @@ export function renderCanvasPiano(
     const cx = x + (key.whiteIndex + 1) * whiteW;
     const bx = cx - blackW / 2;
     const active = activeMap.get(key.note);
-    const pressOffset = active ? 2.5 : 0;
+    const pressOffset = active ? 2 : 0;
 
     // Grounded drop shadow onto white keys
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
     ctx.fillRect(bx + 2, keyTop, blackW, blackH + 3);
 
     const bGrad = ctx.createLinearGradient(0, keyTop, 0, keyTop + blackH);
     if (active) {
-      bGrad.addColorStop(0, active.color);
-      bGrad.addColorStop(0.45, '#191c22');
+      bGrad.addColorStop(0, '#ffffff');
+      bGrad.addColorStop(0.28, active.color);
+      bGrad.addColorStop(0.76, '#16181e');
       bGrad.addColorStop(1, '#08090b');
     } else {
       bGrad.addColorStop(0, '#2c2f36');
@@ -203,9 +187,31 @@ export function renderCanvasPiano(
     ctx.fillRect(bx, keyTop + pressOffset, blackW, blackH - pressOffset);
 
     // Specular ebony bevel highlight
-    ctx.fillStyle = active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.12)';
+    ctx.fillStyle = active ? 'rgba(255,255,255,0.58)' : 'rgba(255,255,255,0.12)';
     ctx.fillRect(bx + 1, keyTop + pressOffset + 1, Math.max(1, blackW - 2), 2);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.fillRect(bx + 1, keyTop + blackH - 5, Math.max(1, blackW - 2), 4);
+  }
+
+  // Seamless cross-seam light spill washing over neighboring white & black keys
+  if (state.themeId !== 'clean' && state.keyStyle !== 'minimal' && activeMap.size > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const key of keys) {
+      const active = activeMap.get(key.note);
+      if (!active) continue;
+      const cx = key.isBlack
+        ? x + (key.whiteIndex + 1) * whiteW
+        : x + (key.whiteIndex + 0.5) * whiteW;
+      const radius = whiteW * (1.8 + active.velocity * 1.15);
+      const spill = ctx.createRadialGradient(cx, y + railH, 0, cx, y + railH, radius);
+      spill.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      spill.addColorStop(0.24, active.color);
+      spill.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = Math.min(0.85, 0.52 * state.fxIntensity);
+      ctx.fillStyle = spill;
+      ctx.fillRect(cx - radius, y, radius * 2, Math.min(height, radius + railH));
+    }
+    ctx.restore();
   }
 }
