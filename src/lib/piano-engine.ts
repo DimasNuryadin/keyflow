@@ -1,13 +1,16 @@
 import { midiToFrequency } from '@/lib/music';
 import { SalamanderSampler, type SamplerProgress } from '@/lib/salamander-sampler';
+import { CustomSf2Sampler, type CustomSf2Status } from '@/lib/sf2-sampler';
 
 /**
  * Available piano instrument presets in Keyflow.
  * `salamander` uses real recorded Yamaha C5 Grand Piano MP3 samples;
+ * `customSf2` plays any user-uploaded SoundFont 2 (`.sf2`) instrument;
  * all other voices are zero-download synthesized presets for instant playback.
  */
 export type PianoVoiceId =
   | 'salamander'
+  | 'customSf2'
   | 'concertGrand'
   | 'brightGrand'
   | 'felt'
@@ -127,6 +130,7 @@ export class PianoAudioEngine {
   private masterGain: GainNode | null = null;
   private streamDest: MediaStreamAudioDestinationNode | null = null;
   private sampler = new SalamanderSampler();
+  private customSf2 = new CustomSf2Sampler();
   private hammerNoise: AudioBuffer | null = null;
   private liveVoices = new Map<number, ActiveVoice>();
   private playbackVoices: ActiveVoice[] = [];
@@ -240,6 +244,30 @@ export class PianoAudioEngine {
     return this.sampler.subscribe(listener);
   }
 
+  subscribeCustomSf2(listener: (status: CustomSf2Status) => void): () => void {
+    return this.customSf2.subscribe(listener);
+  }
+
+  async loadCustomSoundFont(file: File): Promise<boolean> {
+    this.ensureContext();
+    const ok = await this.customSf2.loadFromFile(file);
+    if (ok) {
+      this.voiceId = 'customSf2';
+    }
+    return ok;
+  }
+
+  setCustomSf2Preset(index: number): void {
+    this.customSf2.setPreset(index);
+  }
+
+  clearCustomSoundFont(): void {
+    this.customSf2.clear();
+    if (this.voiceId === 'customSf2') {
+      this.voiceId = 'salamander';
+    }
+  }
+
   loadRealGrandSamples(): Promise<void> {
     const engine = this.ensureContext();
     if (!engine) return Promise.resolve();
@@ -286,6 +314,118 @@ export class PianoAudioEngine {
     const vel = Math.max(0.06, Math.min(1, velocity));
     const pitchNorm = Math.max(0, Math.min(1, (midiNote - 21) / 87));
     const voice = this.voiceId;
+
+    // Route through user-uploaded SoundFont 2 (`.sf2`) instrument when ready
+    if (voice === 'customSf2' && this.customSf2.isReady()) {
+      const layers = this.customSf2.getLayersForNote(context, midiNote, vel);
+      if (layers.length > 0) {
+        const sources: AudioBufferSourceNode[] = [];
+        const envs: GainNode[] = [];
+        let maxEnd = now + 0.5;
+        let maxRelease = 0.25;
+        const layerScale = layers.length > 1 ? 0.68 : 1;
+
+        for (const layer of layers) {
+          const { buffer, playbackRate, zone } = layer;
+          const source = context.createBufferSource();
+          source.buffer = buffer;
+          source.playbackRate.setValueAtTime(playbackRate, now);
+
+          const hasLoop =
+            (zone.sampleMode === 1 || zone.sampleMode === 3) &&
+            zone.loopEnd > zone.loopStart + 16;
+          if (hasLoop) {
+            source.loop = true;
+            source.loopStart = (zone.loopStart - zone.start) / zone.sampleRate;
+            source.loopEnd = (zone.loopEnd - zone.start) / zone.sampleRate;
+          }
+
+          const env = context.createGain();
+          const peakGain = Math.min(0.95, (0.28 + vel * 0.68) * layerScale);
+          const naturalDur = hasLoop
+            ? (autoDurationSeconds ?? 6) + zone.releaseSec
+            : Math.min(buffer.duration / Math.max(0.25, playbackRate), 8);
+          const endAt =
+            autoDurationSeconds !== undefined
+              ? now +
+                Math.min(
+                  naturalDur,
+                  Math.max(0.08, autoDurationSeconds) + zone.releaseSec,
+                )
+              : now + naturalDur;
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(
+            peakGain,
+            now + Math.max(0.003, Math.min(0.15, zone.attackSec)),
+          );
+          if (zone.sustainLevel < 0.99) {
+            env.gain.exponentialRampToValueAtTime(
+              Math.max(0.0001, peakGain * zone.sustainLevel),
+              now + Math.min(1.8, zone.attackSec + zone.decaySec),
+            );
+          }
+
+          if (autoDurationSeconds !== undefined) {
+            const holdUntil = now + Math.max(0.05, autoDurationSeconds);
+            env.gain.setValueAtTime(
+              Math.max(0.0001, peakGain * Math.max(0.25, zone.sustainLevel)),
+              holdUntil,
+            );
+            env.gain.exponentialRampToValueAtTime(0.0001, endAt);
+          } else if (!hasLoop) {
+            env.gain.exponentialRampToValueAtTime(0.0001, endAt);
+          }
+
+          if (typeof context.createStereoPanner === 'function' && zone.pan !== 0) {
+            const panner = context.createStereoPanner();
+            panner.pan.setValueAtTime(zone.pan, now);
+            source.connect(env);
+            env.connect(panner);
+            panner.connect(dryGain);
+            if (!isDensePlayback || Math.random() < 0.55) {
+              panner.connect(wetGain);
+            }
+          } else {
+            source.connect(env);
+            env.connect(dryGain);
+            if (!isDensePlayback || Math.random() < 0.55) {
+              env.connect(wetGain);
+            }
+          }
+
+          source.start(now);
+          source.stop(endAt + 0.04);
+          sources.push(source);
+          envs.push(env);
+          if (endAt + 0.04 > maxEnd) maxEnd = endAt + 0.04;
+          if (zone.releaseSec > maxRelease) maxRelease = zone.releaseSec;
+        }
+
+        let stopped = false;
+        return {
+          endAt: maxEnd,
+          stop: (releaseSeconds = maxRelease) => {
+            if (stopped) return;
+            stopped = true;
+            const releaseAt = context.currentTime;
+            const rel = Math.max(0.04, Math.min(1.5, releaseSeconds));
+            for (let i = 0; i < envs.length; i += 1) {
+              const e = envs[i]!;
+              const s = sources[i]!;
+              e.gain.cancelScheduledValues(releaseAt);
+              e.gain.setValueAtTime(Math.max(0.0001, e.gain.value), releaseAt);
+              e.gain.exponentialRampToValueAtTime(0.0001, releaseAt + rel);
+              try {
+                s.stop(releaseAt + rel + 0.03);
+              } catch {
+                // Already stopped.
+              }
+            }
+          },
+        };
+      }
+    }
 
     // Route through real sampled Yamaha C5 Salamander Grand Piano when ready
     if (voice === 'salamander') {

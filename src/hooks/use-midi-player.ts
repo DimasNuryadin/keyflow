@@ -18,6 +18,7 @@ import {
   type PianoVoiceId,
 } from '@/lib/piano-engine';
 import type { SamplerProgress } from '@/lib/salamander-sampler';
+import type { CustomSf2Status } from '@/lib/sf2-sampler';
 import type {
   ActiveNoteState,
   HandAssignment,
@@ -65,6 +66,14 @@ export function useMidiPlayer() {
     status: 'idle',
     loaded: 0,
     total: 21,
+  });
+  const [sf2Status, setSf2Status] = useState<CustomSf2Status>({
+    status: 'idle',
+    name: null,
+    fileName: null,
+    presetIndex: 0,
+    presets: [],
+    error: null,
   });
   const [mutedTracks, setMutedTracks] = useState<Set<number>>(() => new Set());
   const [mutedHands, setMutedHands] = useState<Set<HandAssignment>>(() => new Set());
@@ -153,6 +162,10 @@ export function useMidiPlayer() {
 
   useEffect(() => {
     return getPianoAudioEngine().subscribeSampler(setSamplerProgress);
+  }, []);
+
+  useEffect(() => {
+    return getPianoAudioEngine().subscribeCustomSf2(setSf2Status);
   }, []);
 
   const measureDuration = useMemo(() => {
@@ -606,6 +619,22 @@ export function useMidiPlayer() {
     }
   }, []);
 
+  const importSoundFont = useCallback(async (file: File) => {
+    const ok = await getPianoAudioEngine().loadCustomSoundFont(file);
+    if (ok) {
+      setVoiceIdState('customSf2');
+    }
+  }, []);
+
+  const setSf2Preset = useCallback((index: number) => {
+    getPianoAudioEngine().setCustomSf2Preset(index);
+  }, []);
+
+  const clearSoundFont = useCallback(() => {
+    getPianoAudioEngine().clearCustomSoundFont();
+    setVoiceIdState((prev) => (prev === 'customSf2' ? 'salamander' : prev));
+  }, []);
+
   const setLoopPointA = useCallback(() => {
     const a = Math.max(0, currentTimeRef.current);
     setLoopStart(a);
@@ -725,6 +754,7 @@ export function useMidiPlayer() {
     reverbMix,
     voiceId,
     samplerProgress,
+    sf2Status,
     mutedTracks,
     mutedHands,
     importError,
@@ -759,6 +789,9 @@ export function useMidiPlayer() {
     setPlaybackRate,
     setReverbMix,
     setVoiceId,
+    importSoundFont,
+    setSf2Preset,
+    clearSoundFont,
     setLoopPointA,
     setLoopPointB,
     clearLoop,

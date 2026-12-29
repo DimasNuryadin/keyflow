@@ -163,7 +163,11 @@ export function WorkspacePreview() {
 
       const file = event.dataTransfer?.files?.[0];
       if (file) {
-        void importMidiFile(file);
+        if (/\.sf2$/i.test(file.name)) {
+          void player.importSoundFont(file);
+        } else {
+          void importMidiFile(file);
+        }
       }
     };
 
@@ -178,7 +182,7 @@ export function WorkspacePreview() {
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, [importMidiFile]);
+  }, [importMidiFile, player]);
 
   // Keep Middle C (C4) centered whenever the shared stage scrolls horizontally on mobile/tablet.
   useEffect(() => {
@@ -432,8 +436,8 @@ export function WorkspacePreview() {
             <Upload className="h-8 w-8 text-[#e8e4dc]" aria-hidden="true" />
             <p className="mt-3 text-base font-medium tracking-tight text-[#e8e4dc]">
               {locale === 'id'
-                ? 'Lepaskan file .mid / .musicxml di sini'
-                : 'Drop your .mid / .musicxml file here'}
+                ? 'Lepaskan file .mid / .musicxml / .sf2 di sini'
+                : 'Drop your .mid / .musicxml / .sf2 file here'}
             </p>
             <p className="mt-1 text-xs text-[#858996]">
               {locale === 'id'
@@ -822,6 +826,11 @@ export function WorkspacePreview() {
                 {locale === 'id' ? voice.labelId : voice.labelEn}
               </option>
             ))}
+            {player.sf2Status.status === 'ready' ? (
+              <option value="customSf2" className="bg-[#0b0c10]">
+                {`SF2 · ${player.sf2Status.name ?? player.sf2Status.fileName}`}
+              </option>
+            ) : null}
           </select>
 
           {player.voiceId === 'salamander' &&
@@ -1117,7 +1126,11 @@ export function WorkspacePreview() {
                   onEnableMidi={() => void input.midi.enableMidi()}
                   voiceId={player.voiceId}
                   samplerProgress={player.samplerProgress}
+                  sf2Status={player.sf2Status}
                   onChangeVoice={player.setVoiceId}
+                  onUploadSf2={(file) => void player.importSoundFont(file)}
+                  onSelectSf2Preset={player.setSf2Preset}
+                  onClearSf2={player.clearSoundFont}
                   rangeId={rangeId}
                   onChangeRange={setRangeId}
                   baseOctave={input.baseOctave}
