@@ -76,7 +76,7 @@ export const id: Dictionary = {
     subtitle: 'Deteksi harmoni live, heatmap error per birama, dan latihan akor.',
     tabTheory: 'Teori',
     tabHeatmap: 'Heatmap',
-    tabDrill: 'Latihan Akor',
+    tabDrill: 'Drill',
     liveChordLabel: 'AKOR SAAT INI',
     chordHint: 'Tekan 2+ tuts atau putar lagu untuk mendeteksi akor.',
     songKeyLabel: 'ESTIMASI NADA DASAR',

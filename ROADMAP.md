@@ -89,6 +89,6 @@ Every completed stage is verified locally, then committed and pushed as a milest
 ## Stage 11 — Offline PWA, Music Academy & Sharing
 
 - [x] **PWA Offline Mode (`public/sw.js`)** — production-only service worker caching app shell & all 21 Yamaha C5 Salamander MP3 samples for offline playback
-- [x] **Multi-Mode Music Academy (`LearningPanel`)** — added **Scale Trainer** (7 scales) & live **Interval Ear Training** played on Yamaha C5 alongside Chord Drill
+- [x] **Multi-Mode Music Academy (`LearningPanel`)** — 5 complete trainers: **Chord Drill**, **Scale Trainer** (7 scales), **Arpeggio Trainer** (7 patterns), **Sight-Reading** (real Treble/Bass SVG staff), & live **Interval Ear Training** played on Yamaha C5
 - [x] **Persistent Manual Fingering (`localStorage`)** — custom finger overrides (`1–5`) survive page refreshes per song
 - [x] **Shareable FX Links** — copy one-click URLs (`?fx=...&c=...&key=...&note=...&cm=...`) to share exact visual combos

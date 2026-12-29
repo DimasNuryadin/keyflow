@@ -76,7 +76,7 @@ export const en: Dictionary = {
     subtitle: 'Live harmony detection, per-measure error heatmap, and chord drills.',
     tabTheory: 'Theory',
     tabHeatmap: 'Heatmap',
-    tabDrill: 'Chord Drill',
+    tabDrill: 'Drill',
     liveChordLabel: 'LIVE CHORD',
     chordHint: 'Play 2+ keys or press Play to detect harmony.',
     songKeyLabel: 'ESTIMATED KEY',

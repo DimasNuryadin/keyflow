@@ -14,6 +14,8 @@ import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import type { SongAnalytics } from '@/lib/analytics-store';
 import { getPianoAudioEngine } from '@/lib/piano-engine';
+import { midiToNoteName } from '@/lib/music';
+import { midiToStaffPosition } from '@/lib/notation';
 import {
   CIRCLE_OF_FIFTHS,
   createRandomDrill,
@@ -34,7 +36,8 @@ interface LearningPanelProps {
 }
 
 type LearningTab = 'theory' | 'heatmap' | 'drill';
-type DrillMode = 'chord' | 'scale' | 'ear';
+type DrillMode = 'chord' | 'scale' | 'arpeggio' | 'sight' | 'ear';
+type SightClef = 'treble' | 'bass';
 
 interface ScalePreset {
   id: string;
@@ -75,6 +78,36 @@ const INTERVAL_DEFS: IntervalDef[] = [
   { semitones: 10, nameId: 'Minor ke-7', nameEn: 'Minor 7th' },
   { semitones: 12, nameId: 'Oktaf', nameEn: 'Octave' },
 ];
+
+const ARPEGGIO_PRESETS: ScalePreset[] = [
+  { id: 'c-maj-arp', name: 'C Major Arp', rootPc: 0, intervals: [0, 4, 7, 12, 7, 4, 0] },
+  { id: 'g-maj-arp', name: 'G Major Arp', rootPc: 7, intervals: [0, 4, 7, 12, 7, 4, 0] },
+  { id: 'f-maj-arp', name: 'F Major Arp', rootPc: 5, intervals: [0, 4, 7, 12, 7, 4, 0] },
+  { id: 'a-min-arp', name: 'A Minor Arp', rootPc: 9, intervals: [0, 3, 7, 12, 7, 3, 0] },
+  { id: 'd-min-arp', name: 'D Minor Arp', rootPc: 2, intervals: [0, 3, 7, 12, 7, 3, 0] },
+  {
+    id: 'c-maj7-arp',
+    name: 'C Maj7 Arp',
+    rootPc: 0,
+    intervals: [0, 4, 7, 11, 12, 11, 7, 4, 0],
+  },
+  {
+    id: 'a-min7-arp',
+    name: 'A Min7 Arp',
+    rootPc: 9,
+    intervals: [0, 3, 7, 10, 12, 10, 7, 3, 0],
+  },
+];
+
+// Natural diatonic notes inside readable staff range
+const TREBLE_SIGHT_POOL = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77]; // C4..F5
+const BASS_SIGHT_POOL = [43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60]; // G2..C4
+
+function createSightNote(clef: SightClef, prevMidi?: number): number {
+  const pool = clef === 'treble' ? TREBLE_SIGHT_POOL : BASS_SIGHT_POOL;
+  const filtered = pool.filter((n) => n !== prevMidi);
+  return filtered[Math.floor(Math.random() * filtered.length)] ?? pool[0]!;
+}
 
 const INITIAL_DRILL: PracticeDrill = {
   id: '0-1 · 3 · 5',
@@ -127,6 +160,17 @@ export function LearningPanel({
   const [scaleStep, setScaleStep] = useState(0);
   const [lastMatchedPc, setLastMatchedPc] = useState<number | null>(null);
 
+  // Arpeggio Trainer state
+  const [arpId, setArpId] = useState<string>(ARPEGGIO_PRESETS[0]!.id);
+  const [arpStep, setArpStep] = useState(0);
+  const [lastArpPc, setLastArpPc] = useState<number | null>(null);
+
+  // Sight-Reading Trainer state
+  const [sightClef, setSightClef] = useState<SightClef>('treble');
+  const [sightMidi, setSightMidi] = useState<number>(64); // E4
+  const [sightSolved, setSightSolved] = useState(false);
+  const [sightStreak, setSightStreak] = useState(0);
+
   // Ear Training state
   const [earQuestion, setEarQuestion] = useState<EarQuestion>(INITIAL_EAR);
   const [earPicked, setEarPicked] = useState<number | null>(null);
@@ -175,6 +219,53 @@ export function LearningPanel({
   ) {
     setLastMatchedPc(null);
   }
+
+  // Arpeggio targets & stepping
+  const activeArp = useMemo(
+    () => ARPEGGIO_PRESETS.find((a) => a.id === arpId) ?? ARPEGGIO_PRESETS[0]!,
+    [arpId],
+  );
+  const arpTargets = useMemo(
+    () => activeArp.intervals.map((iv) => (activeArp.rootPc + iv) % 12),
+    [activeArp],
+  );
+  const expectedArpPc = arpTargets[arpStep] ?? null;
+  const arpCompleted = arpStep >= arpTargets.length;
+  if (
+    tab === 'drill' &&
+    drillMode === 'arpeggio' &&
+    !arpCompleted &&
+    expectedArpPc !== null &&
+    activePitchClasses.has(expectedArpPc) &&
+    lastArpPc !== expectedArpPc
+  ) {
+    setLastArpPc(expectedArpPc);
+    setArpStep((prev) => prev + 1);
+  } else if (
+    lastArpPc !== null &&
+    !activePitchClasses.has(lastArpPc) &&
+    tab === 'drill' &&
+    drillMode === 'arpeggio'
+  ) {
+    setLastArpPc(null);
+  }
+
+  // Sight-reading match (accepts exact pitch OR matching pitch class for compact keyboards)
+  const sightTargetPc = ((sightMidi % 12) + 12) % 12;
+  if (
+    tab === 'drill' &&
+    drillMode === 'sight' &&
+    !sightSolved &&
+    activePitchClasses.has(sightTargetPc)
+  ) {
+    setSightSolved(true);
+    setSightStreak((prev) => prev + 1);
+  }
+
+  const handleNextSight = (clef: SightClef = sightClef) => {
+    setSightMidi((prev) => createSightNote(clef, prev));
+    setSightSolved(false);
+  };
 
   const playEarInterval = useCallback((question: EarQuestion) => {
     const engine = getPianoAudioEngine();
@@ -460,15 +551,17 @@ export function LearningPanel({
         </div>
       ) : null}
 
-      {/* Tab 3: Multi-Mode Music Academy Trainer (Chord / Scale / Ear) */}
+      {/* Tab 3: Multi-Mode Music Academy Trainer (Chord / Scale / Arpeggio / Sight / Ear) */}
       {tab === 'drill' ? (
         <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
+          <div className="grid grid-cols-5 gap-1 rounded-lg bg-[#13151b] p-1">
             {(
               [
                 { id: 'chord', label: 'Chord' },
-                { id: 'scale', label: locale === 'id' ? 'Tangga' : 'Scale' },
-                { id: 'ear', label: locale === 'id' ? 'Telinga' : 'Ear' },
+                { id: 'scale', label: locale === 'id' ? 'Scale' : 'Scale' },
+                { id: 'arpeggio', label: 'Arp' },
+                { id: 'sight', label: locale === 'id' ? 'Not' : 'Sight' },
+                { id: 'ear', label: locale === 'id' ? 'Ear' : 'Ear' },
               ] as const
             ).map((m) => (
               <button
@@ -476,7 +569,7 @@ export function LearningPanel({
                 type="button"
                 onClick={() => setDrillMode(m.id)}
                 className={cn(
-                  'rounded-md py-1 text-[11px] font-medium transition-colors',
+                  'rounded-md py-1 text-[10px] font-medium transition-colors',
                   drillMode === m.id
                     ? 'bg-white/[0.14] text-[#e8e4dc]'
                     : 'text-[#858996] hover:text-[#e8e4dc]',
@@ -596,6 +689,203 @@ export function LearningPanel({
                     ? `Tekan tuts ${pitchClassToName(expectedScalePc ?? 0)} di piano / MIDI / QWERTY.`
                     : `Play ${pitchClassToName(expectedScalePc ?? 0)} on piano / MIDI / QWERTY.`}
               </p>
+            </div>
+          ) : null}
+
+          {drillMode === 'arpeggio' ? (
+            <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  value={arpId}
+                  onChange={(event) => {
+                    setArpId(event.target.value);
+                    setArpStep(0);
+                    setLastArpPc(null);
+                  }}
+                  aria-label={locale === 'id' ? 'Pilih arpeggio' : 'Choose arpeggio'}
+                  className="rounded-md bg-black/35 px-2.5 py-1 text-xs font-medium text-[#e8e4dc] focus:outline-none"
+                >
+                  {ARPEGGIO_PRESETS.map((a) => (
+                    <option key={a.id} value={a.id} className="bg-[#0b0c10]">
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArpStep(0);
+                    setLastArpPc(null);
+                  }}
+                  className="rounded-md px-2 py-1 text-[11px] text-[#858996] hover:bg-white/[0.06] hover:text-[#e8e4dc]"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {arpTargets.map((pc, idx) => {
+                  const done = idx < arpStep;
+                  const current = idx === arpStep;
+                  return (
+                    <span
+                      key={`${pc}-${idx}`}
+                      className={cn(
+                        'inline-flex h-8 min-w-[28px] items-center justify-center rounded-md px-1.5 font-mono text-xs font-semibold transition-all',
+                        done
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : current
+                            ? 'bg-[#e8e4dc] text-[#09090b] ring-2 ring-white/40'
+                            : 'bg-black/35 text-[#858996]',
+                      )}
+                    >
+                      {done ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        pitchClassToName(pc)
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] text-[#858996]">
+                {arpCompleted
+                  ? locale === 'id'
+                    ? `Selesai! ${activeArp.name} tuntas — klik Reset untuk ulang.`
+                    : `Complete! ${activeArp.name} nailed — click Reset to repeat.`
+                  : locale === 'id'
+                    ? `Mainkan ${pitchClassToName(expectedArpPc ?? 0)} berurutan (naik-turun).`
+                    : `Play ${pitchClassToName(expectedArpPc ?? 0)} in order (up & down).`}
+              </p>
+            </div>
+          ) : null}
+
+          {drillMode === 'sight' ? (
+            <div className="space-y-3 rounded-lg bg-[#13151b] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex rounded-md bg-black/35 p-0.5 text-[10px]">
+                  {(['treble', 'bass'] as const).map((clef) => (
+                    <button
+                      key={clef}
+                      type="button"
+                      onClick={() => {
+                        setSightClef(clef);
+                        handleNextSight(clef);
+                      }}
+                      className={cn(
+                        'rounded px-2 py-1 font-medium transition-colors',
+                        sightClef === clef
+                          ? 'bg-white/[0.16] text-[#e8e4dc]'
+                          : 'text-[#858996] hover:text-[#e8e4dc]',
+                      )}
+                    >
+                      {clef === 'treble' ? 'Treble 𝄞' : 'Bass 𝄢'}
+                    </button>
+                  ))}
+                </div>
+                <span className="rounded-md bg-black/35 px-2 py-1 font-mono text-[11px] text-[#e8e4dc]">
+                  {sightStreak}
+                </span>
+              </div>
+
+              {/* Real SVG staff card reusing Keyflow's notation helper */}
+              {(() => {
+                const pos = midiToStaffPosition(
+                  sightMidi,
+                  sightClef === 'treble' ? 'right' : 'left',
+                );
+                const topY = 28;
+                const stepPx = 5.5;
+                const refTopStep = sightClef === 'treble' ? 38 : 26;
+                const noteY = topY + (refTopStep - pos.diatonicStep) * stepPx;
+                const stemUp =
+                  sightClef === 'treble' ? pos.diatonicStep < 34 : pos.diatonicStep < 22;
+
+                return (
+                  <svg
+                    viewBox="0 0 240 100"
+                    className="h-24 w-full rounded-md bg-[#08090c]"
+                    role="img"
+                    aria-label="Sight reading staff question"
+                  >
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <line
+                        key={i}
+                        x1={16}
+                        x2={224}
+                        y1={topY + i * stepPx * 2}
+                        y2={topY + i * stepPx * 2}
+                        stroke="rgba(255,255,255,0.22)"
+                        strokeWidth={1}
+                      />
+                    ))}
+                    <text
+                      x={24}
+                      y={sightClef === 'treble' ? topY + 38 : topY + 34}
+                      fontSize={sightClef === 'treble' ? '44' : '36'}
+                      fill="rgba(232,228,220,0.8)"
+                      fontFamily="serif"
+                    >
+                      {sightClef === 'treble' ? '𝄞' : '𝄢'}
+                    </text>
+
+                    {pos.ledgerSteps.map((ls) => {
+                      const ly = topY + (refTopStep - ls) * stepPx;
+                      return (
+                        <line
+                          key={ls}
+                          x1={124}
+                          x2={152}
+                          y1={ly}
+                          y2={ly}
+                          stroke="rgba(255,255,255,0.35)"
+                          strokeWidth={1}
+                        />
+                      );
+                    })}
+
+                    <line
+                      x1={stemUp ? 144 : 132}
+                      x2={stemUp ? 144 : 132}
+                      y1={noteY}
+                      y2={stemUp ? noteY - 24 : noteY + 24}
+                      stroke={sightSolved ? '#34d399' : '#e8e4dc'}
+                      strokeWidth={1.6}
+                    />
+                    <ellipse
+                      cx={138}
+                      cy={noteY}
+                      rx={7}
+                      ry={5}
+                      transform={`rotate(-18 138 ${noteY})`}
+                      fill={sightSolved ? '#34d399' : '#e8e4dc'}
+                    />
+                  </svg>
+                );
+              })()}
+
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span
+                  className={
+                    sightSolved ? 'font-medium text-emerald-300' : 'text-[#858996]'
+                  }
+                >
+                  {sightSolved
+                    ? `${locale === 'id' ? 'Benar!' : 'Correct!'} · ${midiToNoteName(sightMidi)}`
+                    : locale === 'id'
+                      ? 'Baca not lalu tekan tutsnya di piano.'
+                      : 'Read the note and press it on the piano.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleNextSight()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e8e4dc] px-2.5 py-1 font-medium text-[#09090b] hover:bg-white active:scale-95"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  <span>{locale === 'id' ? 'Berikutnya' : 'Next'}</span>
+                </button>
+              </div>
             </div>
           ) : null}
 
