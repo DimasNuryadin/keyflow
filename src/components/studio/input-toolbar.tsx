@@ -43,6 +43,8 @@ interface InputToolbarProps {
   onChangeRange: (range: KeyboardRangeId) => void;
   baseOctave: number;
   onShiftOctave: (delta: number) => void;
+  transposeSemitones: number;
+  onChangeTranspose: (semitones: number) => void;
   labelMode: KeyLabelMode;
   onChangeLabelMode: (mode: KeyLabelMode) => void;
   soundEnabled: boolean;
@@ -74,6 +76,8 @@ export function InputToolbar({
   onChangeRange,
   baseOctave,
   onShiftOctave,
+  transposeSemitones,
+  onChangeTranspose,
   labelMode,
   onChangeLabelMode,
   soundEnabled,
@@ -355,6 +359,41 @@ export function InputToolbar({
             onClick={() => onShiftOctave(1)}
             disabled={baseOctave >= MAX_BASE_OCTAVE}
             aria-label="Octave up"
+            className="px-2.5 py-1.5 text-[#858996] hover:text-[#e8e4dc] disabled:opacity-35"
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Song Transpose (-12 to +12 semitones) */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-[#e8e4dc]">
+          {locale === 'id' ? 'Transpose nada dasar' : 'Song transpose'}
+        </span>
+        <div className="inline-flex items-center rounded-lg bg-[#13151b]">
+          <button
+            type="button"
+            onClick={() => onChangeTranspose(transposeSemitones - 1)}
+            disabled={transposeSemitones <= -12}
+            aria-label="Transpose down"
+            className="px-2.5 py-1.5 text-[#858996] hover:text-[#e8e4dc] disabled:opacity-35"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTranspose(0)}
+            title={locale === 'id' ? 'Reset ke 0' : 'Reset to 0'}
+            className="min-w-[44px] px-1 font-mono text-xs font-medium text-[#e8e4dc] hover:text-white"
+          >
+            {transposeSemitones > 0 ? `+${transposeSemitones}` : transposeSemitones}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTranspose(transposeSemitones + 1)}
+            disabled={transposeSemitones >= 12}
+            aria-label="Transpose up"
             className="px-2.5 py-1.5 text-[#858996] hover:text-[#e8e4dc] disabled:opacity-35"
           >
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

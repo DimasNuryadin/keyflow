@@ -9,6 +9,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 import {
+  Circle,
+  Download,
   FileMusic,
   Flame,
   Globe,
@@ -23,6 +25,7 @@ import {
   RotateCcw,
   Sliders,
   Square,
+  Trophy,
   Upload,
   Video,
   X,
@@ -39,7 +42,9 @@ import type { BackdropMode, VisualizerFrameState } from '@/lib/visualizer-engine
 import { KeyflowLogo } from '@/components/ui/keyflow-logo';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { useMidiPlayer } from '@/hooks/use-midi-player';
+import { useMidiRecorder } from '@/hooks/use-midi-recorder';
 import { usePianoInput } from '@/hooks/use-piano-input';
+import { usePwaInstall } from '@/hooks/use-pwa-install';
 import { useVideoExport, type ExportResolution } from '@/hooks/use-video-export';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
@@ -76,6 +81,8 @@ export function WorkspacePreview() {
   const { settings, activePreset, activeAccentColor, activeSecondaryColor } = useTheme();
   const player = useMidiPlayer();
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
+  const midiRecorder = useMidiRecorder(input.activeNotes);
+  const pwaInstall = usePwaInstall();
   const videoExport = useVideoExport();
   const fullscreen = useFullscreen();
 
@@ -91,6 +98,9 @@ export function WorkspacePreview() {
   const [backdropImage, setBackdropImage] = useState<HTMLImageElement | null>(null);
   const [backdropFileName, setBackdropFileName] = useState<string | null>(null);
   const [backdropDim, setBackdropDim] = useState(0.62);
+  const [backdropBlur, setBackdropBlur] = useState(0);
+  const [backdropGradTop, setBackdropGradTop] = useState('#050814');
+  const [backdropGradBottom, setBackdropGradBottom] = useState('#1e1b4b');
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [exportWatermark, setExportWatermark] = useState('Keyflow');
   const [exportIncludePiano, setExportIncludePiano] = useState(true);
@@ -394,12 +404,18 @@ export function WorkspacePreview() {
       backdropMode,
       backdropImage,
       backdropDim,
+      backdropBlur,
+      backdropGradTop,
+      backdropGradBottom,
     }),
     [
       activeAccentColor,
       activeSecondaryColor,
       activePreset,
+      backdropBlur,
       backdropDim,
+      backdropGradBottom,
+      backdropGradTop,
       backdropImage,
       backdropMode,
       input.activeNotes,
@@ -835,10 +851,95 @@ export function WorkspacePreview() {
                     </span>
                   </div>
                 </div>
+              ) : player.songFinished ? (
+                <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                  {(() => {
+                    const acc = player.accuracyPct ?? 100;
+                    const grade =
+                      player.attemptCount === 0
+                        ? '—'
+                        : acc >= 95
+                          ? 'S'
+                          : acc >= 85
+                            ? 'A'
+                            : acc >= 70
+                              ? 'B'
+                              : 'C';
+                    return (
+                      <div className="flex w-full max-w-xs flex-col items-center rounded-2xl border border-white/[0.12] bg-[#0b0c10]/95 p-6 text-center shadow-2xl">
+                        <Trophy className="h-6 w-6 text-amber-400" aria-hidden="true" />
+                        <p className="mt-2 truncate text-sm font-medium text-[#e8e4dc]">
+                          {player.song.title}
+                        </p>
+                        <div className="mt-4 grid w-full grid-cols-3 gap-2 rounded-xl bg-[#13151b] p-3 font-mono">
+                          <div>
+                            <span className="block text-[10px] text-[#858996]">
+                              Grade
+                            </span>
+                            <span className="text-xl font-bold text-amber-300">
+                              {grade}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-[#858996]">
+                              {locale === 'id' ? 'Akurasi' : 'Acc'}
+                            </span>
+                            <span className="text-lg font-semibold text-[#e8e4dc]">
+                              {player.attemptCount > 0 ? `${acc}%` : '—'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-[#858996]">
+                              Combo
+                            </span>
+                            <span className="text-lg font-semibold text-emerald-300">
+                              {player.maxCombo}
+                            </span>
+                          </div>
+                        </div>
+                        {player.analytics.bestAccuracy !== null ? (
+                          <p className="mt-2.5 font-mono text-[11px] text-[#858996]">
+                            {locale === 'id' ? 'Rekor terbaik' : 'Best accuracy'}:{' '}
+                            <span className="font-semibold text-amber-300">
+                              {player.analytics.bestAccuracy}%
+                            </span>
+                          </p>
+                        ) : null}
+                        <div className="mt-4 flex w-full gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              player.dismissSummary();
+                              player.play();
+                            }}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 py-2 text-xs font-medium text-[#09090b] hover:bg-white active:scale-95"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{locale === 'id' ? 'Ulangi' : 'Replay'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={player.dismissSummary}
+                            className="rounded-lg bg-white/[0.08] px-3 py-2 text-xs font-medium text-[#e8e4dc] hover:bg-white/[0.14]"
+                          >
+                            {locale === 'id' ? 'Tutup' : 'Close'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
               ) : leadInCountdown !== null ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/[0.14] bg-[#0b0c10]/70 font-mono text-2xl font-semibold text-[#e8e4dc] backdrop-blur-md">
                     {leadInCountdown}
+                  </span>
+                </div>
+              ) : player.combo >= 3 && player.status === 'playing' ? (
+                <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-[#0b0c10]/75 px-3 py-1 font-mono text-xs font-semibold text-emerald-300 backdrop-blur-md">
+                  <span>{player.combo}×</span>
+                  <span className="text-[10px] font-medium text-emerald-200/80">
+                    COMBO
                   </span>
                 </div>
               ) : null
@@ -905,6 +1006,11 @@ export function WorkspacePreview() {
               ? `Auto · ${midiToNoteName(rangePreset.startNote)}–${midiToNoteName(rangePreset.endNote)}`
               : `${rangeId} keys`}
           </span>
+          {player.transposeSemitones !== 0 ? (
+            <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-300">
+              {`TR ${player.transposeSemitones > 0 ? '+' : ''}${player.transposeSemitones}`}
+            </span>
+          ) : null}
           <span className="hidden h-3 w-px bg-white/[0.08] sm:inline-block" />
           <button
             type="button"
@@ -1086,6 +1192,9 @@ export function WorkspacePreview() {
                   backdropMode,
                   backdropFileName,
                   backdropDim,
+                  backdropBlur,
+                  backdropGradTop,
+                  backdropGradBottom,
                   exportResolution,
                   exportWatermark,
                   exportIncludePiano,
@@ -1093,6 +1202,9 @@ export function WorkspacePreview() {
                   onUploadBackdropImage: handleUploadBackdropImage,
                   onClearBackdropImage: handleClearBackdropImage,
                   onChangeBackdropDim: setBackdropDim,
+                  onChangeBackdropBlur: setBackdropBlur,
+                  onChangeBackdropGradTop: setBackdropGradTop,
+                  onChangeBackdropGradBottom: setBackdropGradBottom,
                   onChangeExportResolution: setExportResolution,
                   onChangeExportWatermark: setExportWatermark,
                   onChangeExportIncludePiano: setExportIncludePiano,
@@ -1214,6 +1326,8 @@ export function WorkspacePreview() {
                   onChangeRange={setRangeId}
                   baseOctave={input.baseOctave}
                   onShiftOctave={input.shiftOctave}
+                  transposeSemitones={player.transposeSemitones}
+                  onChangeTranspose={player.setTranspose}
                   labelMode={labelMode}
                   onChangeLabelMode={setLabelMode}
                   soundEnabled={input.soundEnabled}
@@ -1223,12 +1337,88 @@ export function WorkspacePreview() {
                   lastNote={input.lastNote}
                 />
 
-                {/* Mobile-accessible studio actions (Restart, Sheet, Language, Feedback) */}
+                {/* Live MIDI Performance Recorder (Record -> Replay & Export .mid) */}
+                <div className="space-y-2 border-t border-white/[0.065] pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#e8e4dc]">
+                      {locale === 'id'
+                        ? 'Rekam permainan (.mid)'
+                        : 'MIDI performance recorder'}
+                    </span>
+                    {midiRecorder.isRecording ? (
+                      <span className="font-mono text-[10px] text-rose-300">
+                        {midiRecorder.recordedCount} not
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (midiRecorder.isRecording) {
+                          const take = midiRecorder.stopRecording();
+                          if (take) void player.loadCustomSong(take);
+                        } else {
+                          midiRecorder.startRecording();
+                        }
+                      }}
+                      className={cn(
+                        'inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors',
+                        midiRecorder.isRecording
+                          ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40'
+                          : 'bg-[#13151b] text-[#e8e4dc] hover:bg-white/[0.08]',
+                      )}
+                    >
+                      {midiRecorder.isRecording ? (
+                        <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                      ) : (
+                        <Circle
+                          className="h-3 w-3 fill-rose-400 text-rose-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {midiRecorder.isRecording
+                          ? locale === 'id'
+                            ? 'Stop & Muat'
+                            : 'Stop & Load'
+                          : locale === 'id'
+                            ? 'Rekam MIDI'
+                            : 'Record MIDI'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!midiRecorder.hasLastRecording}
+                      onClick={() => midiRecorder.downloadLastMidi(player.song.title)}
+                      className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#13151b] px-3 text-xs font-medium text-[#e8e4dc] transition-colors hover:bg-white/[0.08] disabled:opacity-40"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === 'id' ? 'Unduh .mid' : 'Export .mid'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Mobile-accessible studio actions (Restart, Sheet, Language, Install, Feedback) */}
                 <div className="space-y-2 border-t border-white/[0.065] pt-4">
                   <span className="block text-xs font-medium text-[#e8e4dc]">
                     {locale === 'id' ? 'Aksi cepat' : 'Quick actions'}
                   </span>
                   <div className="grid grid-cols-2 gap-2">
+                    {pwaInstall.canInstall ? (
+                      <button
+                        type="button"
+                        onClick={() => void pwaInstall.promptInstall()}
+                        className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#e8e4dc] px-3 text-xs font-medium text-[#09090b] hover:bg-white"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {locale === 'id'
+                            ? 'Install Aplikasi Keyflow'
+                            : 'Install Keyflow App'}
+                        </span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => {

@@ -11,7 +11,7 @@ import type {
   VisualThemePreset,
 } from '@/types/theme';
 
-export type BackdropMode = 'dark' | 'chroma' | 'image';
+export type BackdropMode = 'dark' | 'chroma' | 'gradient' | 'image';
 
 export interface VisualizerFrameState {
   song: MidiSong;
@@ -39,6 +39,9 @@ export interface VisualizerFrameState {
   backdropMode?: BackdropMode;
   backdropImage?: HTMLImageElement | null;
   backdropDim?: number;
+  backdropBlur?: number;
+  backdropGradTop?: string;
+  backdropGradBottom?: string;
 }
 
 type ParticleKind = 'spark' | 'ember' | 'shard' | 'dust' | 'flame' | 'bokeh' | 'star';
@@ -1021,9 +1024,15 @@ export class KeyflowVisualizerEngine {
       state.endNote,
     );
 
-    // 1. Stage backdrop (dark void, pure chroma green screen, or custom cover image)
+    // 1. Stage backdrop (dark void, chroma green screen, custom gradient, or cover image)
     if (state.backdropMode === 'chroma') {
       ctx.fillStyle = '#00ff00';
+      ctx.fillRect(0, 0, width, height);
+    } else if (state.backdropMode === 'gradient') {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, state.backdropGradTop || '#090d1a');
+      bgGrad.addColorStop(1, state.backdropGradBottom || '#1e1b4b');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
     } else if (
       state.backdropMode === 'image' &&
@@ -1045,7 +1054,16 @@ export class KeyflowVisualizerEngine {
         drawH = width / imgRatio;
         drawY = (height - drawH) / 2;
       }
-      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      const blurPx = Math.max(0, Math.min(20, state.backdropBlur ?? 0));
+      const pad = blurPx * 1.5;
+      if (blurPx > 0.25) {
+        ctx.save();
+        ctx.filter = `blur(${blurPx}px)`;
+        ctx.drawImage(img, drawX - pad, drawY - pad, drawW + pad * 2, drawH + pad * 2);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      }
       const dim = Math.max(0, Math.min(0.92, state.backdropDim ?? 0.62));
       ctx.fillStyle = `rgba(4, 4, 6, ${dim})`;
       ctx.fillRect(0, 0, width, height);

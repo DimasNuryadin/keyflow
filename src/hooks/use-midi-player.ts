@@ -62,7 +62,18 @@ function isSustainAt(song: MidiSong, time: number): boolean {
  */
 export function useMidiPlayer() {
   const demoSongs = useMemo(() => getDemoSongs(), []);
-  const [song, setSong] = useState<MidiSong>(() => demoSongs[0]!);
+  const [rawSong, setRawSong] = useState<MidiSong>(() => demoSongs[0]!);
+  const [transposeSemitones, setTransposeState] = useState(0);
+  const song = useMemo<MidiSong>(() => {
+    if (transposeSemitones === 0) return rawSong;
+    return {
+      ...rawSong,
+      notes: rawSong.notes.map((n) => ({
+        ...n,
+        note: Math.max(21, Math.min(108, n.note + transposeSemitones)),
+      })),
+    };
+  }, [rawSong, transposeSemitones]);
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [currentTime, setCurrentTime] = useState(-LEAD_IN_SECONDS);
   const [playbackRate, setPlaybackRateState] = useState(1);
@@ -98,6 +109,9 @@ export function useMidiPlayer() {
   const [currentBeat, setCurrentBeat] = useState(1);
   const [hitCount, setHitCount] = useState(0);
   const [attemptCount, setAttemptCount] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [maxCombo, setMaxCombo] = useState(0);
+  const [songFinished, setSongFinished] = useState(false);
   const [lastJudgment, setLastJudgment] = useState<TimingJudgment | null>(null);
   const [analytics, setAnalytics] = useState<SongAnalytics>(() =>
     createEmptySongAnalytics(),
@@ -126,6 +140,10 @@ export function useMidiPlayer() {
   useEffect(() => {
     songRef.current = song;
   }, [song]);
+  useEffect(() => {
+    songRef.current = song;
+  }, [song]);
+
   useEffect(() => {
     rateRef.current = playbackRate;
   }, [playbackRate]);
@@ -375,6 +393,7 @@ export function useMidiPlayer() {
         setCurrentTime(activeSong.duration);
         setStatus('paused');
         statusRef.current = 'paused';
+        setSongFinished(true);
         rafRef.current = null;
         return;
       }
@@ -413,6 +432,7 @@ export function useMidiPlayer() {
     setWaitingNotes(new Set());
     stopLoop();
     lastBeatIndexRef.current = -1;
+    setSongFinished(false);
     setStatus('playing');
     statusRef.current = 'playing';
     runLoop();
@@ -479,6 +499,11 @@ export function useMidiPlayer() {
           waitingNotesRef.current = next;
           setWaitingNotes(next);
           setHitCount((prev) => prev + 1);
+          setCombo((prev) => {
+            const nextCombo = prev + 1;
+            setMaxCombo((m) => Math.max(m, nextCombo));
+            return nextCombo;
+          });
           setLastJudgment('perfect');
           recordMeasureOutcome(true);
 
@@ -488,6 +513,7 @@ export function useMidiPlayer() {
             runLoop();
           }
         } else {
+          setCombo(0);
           setLastJudgment('late');
           recordMeasureOutcome(false);
         }
@@ -517,6 +543,11 @@ export function useMidiPlayer() {
       if (Number.isFinite(bestDelta)) {
         setAttemptCount((prev) => prev + 1);
         setHitCount((prev) => prev + 1);
+        setCombo((prev) => {
+          const nextCombo = prev + 1;
+          setMaxCombo((m) => Math.max(m, nextCombo));
+          return nextCombo;
+        });
         recordMeasureOutcome(true);
         if (Math.abs(bestDelta) <= PERFECT_WINDOW) {
           setLastJudgment('perfect');
@@ -536,7 +567,8 @@ export function useMidiPlayer() {
       nextNoteIdxRef.current = 0;
       lastBeatIndexRef.current = -1;
       waitingNotesRef.current.clear();
-      setSong(nextSong);
+      setRawSong(nextSong);
+      setTransposeState(0);
       setCurrentTime(-LEAD_IN_SECONDS);
       setStatus('idle');
       statusRef.current = 'idle';
@@ -549,12 +581,34 @@ export function useMidiPlayer() {
       setLoopPassCount(0);
       setHitCount(0);
       setAttemptCount(0);
+      setCombo(0);
+      setMaxCombo(0);
+      setSongFinished(false);
       setLastJudgment(null);
       setImportError(null);
       getPianoAudioEngine().stopAll();
     },
     [stopLoop],
   );
+
+  const loadCustomSong = useCallback(
+    async (customSong: MidiSong) => {
+      loadSong(customSong);
+      await saveUploadedSong(customSong);
+      setSavedSongs(await listSavedSongs());
+    },
+    [loadSong],
+  );
+
+  const setTranspose = useCallback((semitones: number) => {
+    const clamped = Math.max(-12, Math.min(12, Math.round(semitones)));
+    setTransposeState(clamped);
+    getPianoAudioEngine().stopAll();
+  }, []);
+
+  const dismissSummary = useCallback(() => {
+    setSongFinished(false);
+  }, []);
 
   const loadDemoSong = useCallback(
     (demoId: string) => {
@@ -717,6 +771,8 @@ export function useMidiPlayer() {
   const resetPracticeStats = useCallback(() => {
     setHitCount(0);
     setAttemptCount(0);
+    setCombo(0);
+    setMaxCombo(0);
     setLastJudgment(null);
     setLoopPassCount(0);
   }, []);
@@ -775,6 +831,7 @@ export function useMidiPlayer() {
     demoSongs,
     savedSongs,
     song,
+    transposeSemitones,
     status,
     currentTime,
     currentTimeRef,
@@ -800,6 +857,9 @@ export function useMidiPlayer() {
     currentBeat,
     hitCount,
     attemptCount,
+    combo,
+    maxCombo,
+    songFinished,
     accuracyPct,
     lastJudgment,
     analytics,
@@ -812,8 +872,11 @@ export function useMidiPlayer() {
     seekToMeasure,
     loadDemoSong,
     loadSavedSong,
+    loadCustomSong,
     removeSavedSong,
     importMidiFile,
+    setTranspose,
+    dismissSummary,
     toggleTrackMute,
     toggleHandMute,
     setPlaybackRate,

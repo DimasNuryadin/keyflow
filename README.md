@@ -62,18 +62,22 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for folder structure and coding standar
 
 See [ROADMAP.md](./ROADMAP.md) for the full stage-by-stage checklist. Each stage ends with a clean Git commit and push.
 
-| Stage   | Milestone                                                                              | Status |
-| ------- | -------------------------------------------------------------------------------------- | ------ |
-| Stage 0 | Repository setup, roadmap & GitHub remote                                              | Done   |
-| Stage 1 | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done   |
-| Stage 2 | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Done   |
-| Stage 3 | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done   |
-| Stage 4 | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done   |
-| Stage 5 | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done   |
-| Stage 6 | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done   |
-| Stage 7 | Sheet Music Sync (Grand Staff), Fingering Editor & WebM Video Export                   | Done   |
-| Stage 8 | Real Yamaha C5 Grand Piano Sampler (Salamander) & MusicXML (`.xml` / `.musicxml`)      | Done   |
-| Stage 9 | Custom SoundFont 2 (`.sf2`) Upload, fBm FX Engine & Tauri v2 Cloud Desktop Builds      | Done   |
+| Stage    | Milestone                                                                              | Status |
+| -------- | -------------------------------------------------------------------------------------- | ------ |
+| Stage 0  | Repository setup, roadmap & GitHub remote                                              | Done   |
+| Stage 1  | Next.js + TypeScript + Tailwind + ESLint/Prettier + i18n (`id`/`en`)                   | Done   |
+| Stage 2  | Core Piano UI, Computer Keyboard & Web MIDI input                                      | Done   |
+| Stage 3  | MIDI Parser, Audio Engine & Built-in Demo Songs                                        | Done   |
+| Stage 4  | GPU Visualizer Engine & Elemental Theme System (Electric, Fire, Frost, Nebula, Custom) | Done   |
+| Stage 5  | Practice Controls (Wait Mode, A-B Loop, Tempo Ramp, Hand Split, Metronome)             | Done   |
+| Stage 6  | Music Learning & Analytics (Chord Detector, Circle of Fifths, Error Heatmap)           | Done   |
+| Stage 7  | Sheet Music Sync (Grand Staff), Fingering Editor & WebM Video Export                   | Done   |
+| Stage 8  | Real Yamaha C5 Grand Piano Sampler (Salamander) & MusicXML (`.xml` / `.musicxml`)      | Done   |
+| Stage 9  | Custom SoundFont 2 (`.sf2`) Upload, fBm FX Engine & Tauri v2 Cloud Desktop Builds      | Done   |
+| Stage 10 | IndexedDB Local Song Library, Saved FX Presets & WebM Light Spill Parity               | Done   |
+| Stage 11 | Offline PWA, 5-Mode Music Academy (Chord/Scale/Arp/Sight/Ear), Fingering & Share Links | Done   |
+| Stage 12 | YouTube Creator Studio (`1080p60`, Chroma Key, Custom Gradient/Image & Watermark)      | Done   |
+| Stage 13 | Song Transpose (`±12`), Live MIDI Recorder & `.mid` Export, Grade `S/A/B/C` & Install  | Done   |
 
 ## Desktop App (Tauri v2)
 

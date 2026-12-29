@@ -97,5 +97,12 @@ Every completed stage is verified locally, then committed and pushed as a milest
 
 - [x] **1080p60 / 720p60 WebM Video Export** — upgraded composite exporter with selectable resolution & higher bitrate (`11 Mbps` at 1080p60)
 - [x] **Chroma Key (_Green Screen_) Mode** — pure `#00FF00` background + toggleable on-video piano keybed for seamless overlays in CapCut / Premiere / DaVinci Resolve
-- [x] **Custom Stage Backdrop Image** — local `object-fit: cover` cover image with adjustable dimming slider (live & inside exported WebM)
+- [x] **Custom Stage Backdrop (Gradient & Image)** — 5 cinematic gradient presets + dual color pickers, plus local `object-fit: cover` cover image with adjustable dimming slider (live & inside exported WebM)
 - [x] **Custom Channel Watermark** — editable handle rendered crisply in recorded `.webm` videos (leave blank to hide)
+
+## Stage 13 — Transpose, MIDI Recorder, Performance Grade & PWA Install
+
+- [x] **Song Transpose (`-12` to `+12` semitones)** — live pitch shift syncing audio, falling notes, piano keys, Wait Mode, Chord Detector, and Grand Staff sheet music
+- [x] **Live MIDI Recorder & `.mid` Exporter** — zero-dependency SMF Format 0 encoder (`src/lib/midi-encoder.ts`); record from MIDI/QWERTY/touch, replay instantly with FX, and download `.mid`
+- [x] **Combo, Grade (`S / A / B / C`) & Summary Overlay** — live combo badge during playback plus end-of-song accuracy summary card
+- [x] **One-Click PWA Install Button** — captures `beforeinstallprompt` for instant Android / Chrome / Edge installation

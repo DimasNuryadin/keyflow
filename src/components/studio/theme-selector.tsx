@@ -55,6 +55,9 @@ export interface CreatorStudioProps {
   backdropMode: BackdropMode;
   backdropFileName: string | null;
   backdropDim: number;
+  backdropBlur: number;
+  backdropGradTop: string;
+  backdropGradBottom: string;
   exportResolution: ExportResolution;
   exportWatermark: string;
   exportIncludePiano: boolean;
@@ -62,10 +65,21 @@ export interface CreatorStudioProps {
   onUploadBackdropImage: (file: File) => void;
   onClearBackdropImage: () => void;
   onChangeBackdropDim: (dim: number) => void;
+  onChangeBackdropBlur: (blur: number) => void;
+  onChangeBackdropGradTop: (hex: string) => void;
+  onChangeBackdropGradBottom: (hex: string) => void;
   onChangeExportResolution: (res: ExportResolution) => void;
   onChangeExportWatermark: (text: string) => void;
   onChangeExportIncludePiano: (include: boolean) => void;
 }
+
+const GRADIENT_PRESETS = [
+  { id: 'midnight', label: 'Midnight', top: '#050814', bottom: '#1e1b4b' },
+  { id: 'sunset', label: 'Sunset', top: '#140819', bottom: '#4c1d24' },
+  { id: 'ocean', label: 'Ocean', top: '#040a14', bottom: '#0c3547' },
+  { id: 'ember', label: 'Ember', top: '#0c0505', bottom: '#3f150c' },
+  { id: 'emerald', label: 'Emerald', top: '#040d0b', bottom: '#0d3b32' },
+] as const;
 
 interface ThemeSelectorProps {
   creator?: CreatorStudioProps;
@@ -492,10 +506,11 @@ export function ThemeSelector({ creator }: ThemeSelectorProps) {
           </span>
 
           {/* Stage Backdrop Mode */}
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#13151b] p-1">
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#13151b] p-1">
             {(
               [
                 { id: 'dark', label: locale === 'id' ? 'Gelap' : 'Dark' },
+                { id: 'gradient', label: locale === 'id' ? 'Gradien' : 'Grad' },
                 { id: 'chroma', label: 'Green' },
                 { id: 'image', label: locale === 'id' ? 'Gambar' : 'Image' },
               ] as const
@@ -505,7 +520,7 @@ export function ThemeSelector({ creator }: ThemeSelectorProps) {
                 type="button"
                 onClick={() => creator.onChangeBackdropMode(opt.id)}
                 className={cn(
-                  'rounded-md py-1.5 text-[11px] font-medium transition-colors',
+                  'rounded-md py-1.5 text-[10px] font-medium transition-colors',
                   creator.backdropMode === opt.id
                     ? 'bg-[#e8e4dc] text-[#09090b]'
                     : 'text-[#858996] hover:text-[#e8e4dc]',
@@ -515,6 +530,52 @@ export function ThemeSelector({ creator }: ThemeSelectorProps) {
               </button>
             ))}
           </div>
+
+          {creator.backdropMode === 'gradient' ? (
+            <div className="space-y-2.5 rounded-lg bg-[#13151b] p-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {GRADIENT_PRESETS.map((gp) => (
+                  <button
+                    key={gp.id}
+                    type="button"
+                    onClick={() => {
+                      creator.onChangeBackdropGradTop(gp.top);
+                      creator.onChangeBackdropGradBottom(gp.bottom);
+                    }}
+                    title={gp.label}
+                    className="h-6 w-10 rounded-md ring-1 ring-white/15 transition-transform hover:scale-105"
+                    style={{
+                      background: `linear-gradient(to bottom, ${gp.top}, ${gp.bottom})`,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex cursor-pointer items-center justify-between rounded-md bg-black/30 px-2.5 py-1.5 text-[11px] text-[#858996]">
+                  <span>{locale === 'id' ? 'Atas' : 'Top'}</span>
+                  <input
+                    type="color"
+                    value={creator.backdropGradTop}
+                    onChange={(event) =>
+                      creator.onChangeBackdropGradTop(event.target.value)
+                    }
+                    className="h-5 w-7 cursor-pointer rounded border border-white/[0.15] bg-transparent p-0.5"
+                  />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-md bg-black/30 px-2.5 py-1.5 text-[11px] text-[#858996]">
+                  <span>{locale === 'id' ? 'Bawah' : 'Bottom'}</span>
+                  <input
+                    type="color"
+                    value={creator.backdropGradBottom}
+                    onChange={(event) =>
+                      creator.onChangeBackdropGradBottom(event.target.value)
+                    }
+                    className="h-5 w-7 cursor-pointer rounded border border-white/[0.15] bg-transparent p-0.5"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : null}
 
           {creator.backdropMode === 'image' ? (
             <div className="space-y-2 rounded-lg bg-[#13151b] p-2.5">
@@ -567,6 +628,25 @@ export function ThemeSelector({ creator }: ThemeSelectorProps) {
                   value={creator.backdropDim}
                   onChange={(event) =>
                     creator.onChangeBackdropDim(Number(event.target.value))
+                  }
+                  className="kf-slider w-full"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#858996]">
+                  <span>{locale === 'id' ? 'Blur latar' : 'Backdrop blur'}</span>
+                  <span className="font-mono text-[#e8e4dc]">
+                    {`${creator.backdropBlur}px`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={20}
+                  step={1}
+                  value={creator.backdropBlur}
+                  onChange={(event) =>
+                    creator.onChangeBackdropBlur(Number(event.target.value))
                   }
                   className="kf-slider w-full"
                 />
