@@ -137,31 +137,63 @@ export const id: Dictionary = {
     shortcutTip: 'Spasi: Putar/Jeda · Shift: Sustain · ? Shortcut',
   },
   themes: {
-    electric: {
-      name: 'Listrik',
-      description: 'Garis plasma berdenyut dengan percikan tegangan tinggi',
-      fxTag: 'PLASMA',
-    },
     fire: {
       name: 'Api',
-      description: 'Tepi nyala merah-amber dengan bara naik & asap',
+      description: 'Lidah api berlapis, inti panas & bara terbang',
       fxTag: 'INFERNO',
+    },
+    electric: {
+      name: 'Listrik',
+      description: 'Petir bercabang dengan percikan tegangan tinggi',
+      fxTag: 'PLASMA',
+    },
+    light: {
+      name: 'Light',
+      description: 'Sorot cahaya volumetrik & partikel bokeh lembut',
+      fxTag: 'BEAMS',
+    },
+    smoke: {
+      name: 'Asap',
+      description: 'Kepulan kabut panggung lembut tersorot dari bawah',
+      fxTag: 'VAPOR',
+    },
+    shadow: {
+      name: 'Shadow',
+      description: 'Kabut tinta gelap dengan tepi aura bercahaya',
+      fxTag: 'VOID',
+    },
+    aurora: {
+      name: 'Aurora',
+      description: 'Tirai cahaya aurora bergelombang & debu bintang',
+      fxTag: 'AURORA',
+    },
+    sky: {
+      name: 'Sky',
+      description: 'Atmosfer langit senja lembut & bintang melayang',
+      fxTag: 'SKY',
     },
     frost: {
       name: 'Es',
-      description: 'Sinar kristal dingin dengan serpihan kilau es',
+      description: 'Serpihan kristal tajam & kabut dingin',
       fxTag: 'CRYSTAL',
-    },
-    nebula: {
-      name: 'Nebula',
-      description: 'Kabut kosmik lembut dengan jejak bintang',
-      fxTag: 'AURORA',
     },
     clean: {
       name: 'Bersih',
       description: 'Mode latihan kontras tinggi tanpa distraksi',
       fxTag: 'MINIMAL',
     },
+  },
+  keyStyles: {
+    laser: 'Laser',
+    neon: 'Neon',
+    flame: 'Api',
+    minimal: 'Minimal',
+  },
+  noteStyles: {
+    glass: 'Glass',
+    neon: 'Neon',
+    solid: 'Solid',
+    plasma: 'Plasma',
   },
   colorModes: {
     mono: 'Mono Sinematik',

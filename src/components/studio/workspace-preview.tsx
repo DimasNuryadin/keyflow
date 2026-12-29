@@ -52,7 +52,6 @@ import {
 } from '@/lib/music';
 import { PIANO_VOICE_PRESETS, type PianoVoiceId } from '@/lib/piano-engine';
 import { isEditableTarget } from '@/lib/qwerty-map';
-import { THEME_ORDER, VISUAL_THEME_PRESETS } from '@/themes/presets';
 import { useTheme } from '@/themes/provider';
 import type { ActiveNoteState, KeyLabelMode, KeyboardRangeId } from '@/types/midi';
 
@@ -74,7 +73,7 @@ const subscribeNarrowScreen = (onChange: () => void) => {
 
 export function WorkspacePreview() {
   const { locale, setLocale, t } = useI18n();
-  const { settings, activePreset, activeAccentColor, setThemeId } = useTheme();
+  const { settings, activePreset, activeAccentColor, activeSecondaryColor } = useTheme();
   const player = useMidiPlayer();
   const input = usePianoInput({ onUserNoteOn: player.notifyUserNoteOn });
   const videoExport = useVideoExport();
@@ -337,14 +336,18 @@ export function WorkspacePreview() {
       preset: activePreset,
       colorMode: settings.colorMode,
       primaryColor: activeAccentColor,
+      secondaryColor: activeSecondaryColor,
       leftHandColor: settings.leftHandColor,
       rightHandColor: settings.rightHandColor,
+      keyStyle: settings.keyStyle,
+      noteStyle: settings.noteStyle,
       fxIntensity: settings.fxIntensity,
       lookaheadSeconds: settings.lookaheadSeconds,
       showNoteLabelsOnBars: settings.showNoteLabelsOnBars,
     }),
     [
       activeAccentColor,
+      activeSecondaryColor,
       activePreset,
       input.activeNotes,
       player.currentTime,
@@ -357,8 +360,10 @@ export function WorkspacePreview() {
       rangePreset.startNote,
       settings.colorMode,
       settings.fxIntensity,
+      settings.keyStyle,
       settings.leftHandColor,
       settings.lookaheadSeconds,
+      settings.noteStyle,
       settings.rightHandColor,
       settings.showNoteLabelsOnBars,
       settings.themeId,
@@ -790,10 +795,11 @@ export function WorkspacePreview() {
             labelMode={labelMode}
             baseOctave={input.baseOctave}
             accentColor={activeAccentColor}
-            secondaryColor={activePreset.secondaryColor}
+            secondaryColor={activeSecondaryColor}
             leftHandColor={settings.leftHandColor}
             rightHandColor={settings.rightHandColor}
             colorMode={settings.colorMode}
+            keyStyle={settings.keyStyle}
             hasGlow={activePreset.hasParticles}
             onPressNote={input.pressNote}
             onReleaseNote={input.releaseNote}
@@ -855,16 +861,6 @@ export function WorkspacePreview() {
           >
             {input.sustainActive ? t.input.sustainOn : t.input.sustainOff}
           </button>
-          <button
-            type="button"
-            onClick={() => setShowShortcuts(true)}
-            className="hidden shrink-0 items-center gap-1 font-mono text-[10px] text-[#858996] transition-colors hover:text-[#e8e4dc] sm:inline-flex"
-          >
-            <kbd className="rounded bg-white/[0.08] px-1 py-0.5 text-[9px] text-[#e8e4dc]">
-              ?
-            </kbd>
-            <span>Shortcut</span>
-          </button>
           {settings.colorMode === 'handSplit' ? (
             <div className="hidden items-center gap-2 text-[10px] font-medium md:inline-flex">
               <span className="inline-flex items-center gap-1 text-[#e8e4dc]">
@@ -896,35 +892,23 @@ export function WorkspacePreview() {
           ) : null}
         </div>
 
-        {/* Live Elemental Theme Switcher */}
+        {/* Read-only active FX status indicator (single source of truth in header `Efek`) */}
         <div
-          className="flex shrink-0 items-center gap-1.5"
-          role="group"
-          aria-label={t.studio.themeSectionTitle}
+          className="flex shrink-0 items-center gap-1.5 text-[11px] text-[#858996]"
+          aria-live="polite"
         >
-          {THEME_ORDER.map((id) => {
-            const preset = VISUAL_THEME_PRESETS[id];
-            const active = settings.themeId === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setThemeId(id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-all active:scale-95',
-                  active
-                    ? 'bg-white/[0.09] text-[#e8e4dc]'
-                    : 'text-[#858996] hover:text-[#e8e4dc]',
-                )}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: preset.primaryColor }}
-                />
-                <span className="hidden sm:inline">{t.themes[id].name}</span>
-              </button>
-            );
-          })}
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: activeAccentColor }}
+            aria-hidden="true"
+          />
+          <span className="font-medium text-[#e8e4dc]">
+            {t.themes[settings.themeId].name}
+          </span>
+          <span className="hidden opacity-45 sm:inline">·</span>
+          <span className="hidden text-[10px] sm:inline">
+            {t.keyStyles[settings.keyStyle]}
+          </span>
         </div>
       </footer>
 

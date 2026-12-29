@@ -1,32 +1,51 @@
 /**
- * Elemental visual FX theme identifiers for Keyflow's MIDI visualizer engine.
+ * Elemental & atmospheric FX engine identifiers.
+ * Decoupled from color so ANY effect (e.g. Fire) can render in ANY hue (e.g. blue fire).
  */
-export type VisualThemeId = 'electric' | 'fire' | 'frost' | 'nebula' | 'clean';
+export type VisualThemeId =
+  | 'fire'
+  | 'electric'
+  | 'light'
+  | 'smoke'
+  | 'shadow'
+  | 'aurora'
+  | 'sky'
+  | 'frost'
+  | 'clean';
 
 /**
  * Note coloring strategies applied during MIDI playback.
  */
 export type ColorModeId = 'mono' | 'handSplit' | 'velocity';
 
-export type HitLineStyle = 'plasma' | 'flame' | 'crystal' | 'aurora' | 'minimal';
+/**
+ * Hit-line & piano top-rail visual style.
+ */
+export type KeyStyleId = 'laser' | 'neon' | 'flame' | 'minimal';
+
+/**
+ * Falling MIDI note bar visual style.
+ */
+export type NoteStyleId = 'glass' | 'neon' | 'solid' | 'plasma';
 
 export interface VisualThemePreset {
   id: VisualThemeId;
-  primaryColor: string;
-  secondaryColor: string;
-  glowColor: string;
-  smokeColor: string;
-  hitLineStyle: HitLineStyle;
-  intensity: number;
+  /** Suggested starting color (only used for swatch icon & initial defaults). */
+  suggestedColor: string;
+  /** Default hit-line style suggested by this effect. */
+  defaultKeyStyle: KeyStyleId;
   hasParticles: boolean;
 }
 
 export interface ThemeSettings {
   themeId: VisualThemeId;
   colorMode: ColorModeId;
+  /** User-chosen primary color — preserved independently across effect switches! */
   customPrimaryColor: string;
   leftHandColor: string;
   rightHandColor: string;
+  keyStyle: KeyStyleId;
+  noteStyle: NoteStyleId;
   /** Multiplier for particle, flare, smoke, and bloom intensity (0.25 - 1.5). */
   fxIntensity: number;
   /** Vertical lookahead duration in seconds (controls falling note speed). */

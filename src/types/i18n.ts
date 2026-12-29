@@ -143,11 +143,27 @@ export interface Dictionary {
     shortcutTip: string;
   };
   themes: {
-    electric: { name: string; description: string; fxTag: string };
     fire: { name: string; description: string; fxTag: string };
+    electric: { name: string; description: string; fxTag: string };
+    light: { name: string; description: string; fxTag: string };
+    smoke: { name: string; description: string; fxTag: string };
+    shadow: { name: string; description: string; fxTag: string };
+    aurora: { name: string; description: string; fxTag: string };
+    sky: { name: string; description: string; fxTag: string };
     frost: { name: string; description: string; fxTag: string };
-    nebula: { name: string; description: string; fxTag: string };
     clean: { name: string; description: string; fxTag: string };
+  };
+  keyStyles: {
+    laser: string;
+    neon: string;
+    flame: string;
+    minimal: string;
+  };
+  noteStyles: {
+    glass: string;
+    neon: string;
+    solid: string;
+    plasma: string;
   };
   colorModes: {
     mono: string;

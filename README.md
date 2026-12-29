@@ -7,16 +7,22 @@ Modern, GPU-accelerated MIDI piano visualizer and interactive music learning web
 
 ## Planned Highlights
 
-- **Elemental Visual Engine (GPU / WebGL2)**
-  - Glass/neon falling note bars, volumetric light spill on realistic 3D-shaded keys, and adaptive effect scaling (stays smooth even on _Rush E_-density MIDI files).
-  - Switchable FX Themes & Custom Colors:
-    - **Electric / Plasma** (crackling lightning hit-line & bright sparks)
-    - **Fire / Inferno** (rising flames, glowing embers & heat smoke)
-    - **Frost / Crystal** (icy shimmer, crystalline shards & cold mist)
-    - **Nebula / Cosmic** (fluid aurora wisps & stardust)
-    - **Cyber Neon / Clean Practice** (minimal high-contrast mode for focused study)
-    - Custom color picker with **Mono Cinematic**, **Hand Split (L/R)**, **Chord Function**, and **Velocity Heatmap** modes.
-  - Sustain pedal visual aura and optional dynamic reflections.
+- **Elemental Visual Engine (HiDPI Canvas)**
+  - Independent effect, color, key style, and note bar style — **render ANY effect in ANY color** (e.g., Blue Fire, Crimson Lightning, Violet Smoke, Cyan Light Beams).
+  - **9 Switchable FX Themes**:
+    - **Fire / Api** (tapered layered flame sprites, rising embers & heat smoke)
+    - **Electric / Listrik** (forked branching lightning bolts & bright sparks)
+    - **Light / Cahaya** (feathered volumetric god-ray light beams & bokeh orbs)
+    - **Smoke / Asap** (billowing curling atmospheric fog plumes)
+    - **Shadow / Bayangan** (dark obsidian ink plumes with glowing rim halos)
+    - **Aurora** (undulating vertical silk curtains & stardust)
+    - **Sky / Langit** (twilight gradient backdrop & twinkling stars)
+    - **Frost / Es** (rotating crystalline shards & cold mist)
+    - **Clean** (minimal high-contrast mode for focused practice)
+  - **Key / Hit-Line Styles**: `Laser`, `Neon`, `Flame`, `Minimal`.
+  - **Note Bar Styles**: `Glass`, `Neon`, `Solid`, `Plasma`.
+  - Custom color picker with **Mono Cinematic**, **Hand Split (L/R)**, and **Velocity Heatmap** modes.
+  - Adaptive effect scaling stays smooth even on _Rush E_-density Black MIDI files (46k+ notes).
 - **High-Quality Audio & Input**
   - Web Audio / SoundFont-ready realistic piano playback with reverb and per-hand mute/volume.
   - **Web MIDI API** plug-and-play support for physical MIDI keyboards.

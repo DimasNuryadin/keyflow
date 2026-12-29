@@ -19,7 +19,7 @@ function resolveColor(
     return isLeft ? state.leftHandColor : state.rightHandColor;
   }
   if (state.colorMode === 'velocity') {
-    return velocity > 0.72 ? state.preset.secondaryColor : state.primaryColor;
+    return velocity > 0.72 ? state.secondaryColor : state.primaryColor;
   }
   return state.primaryColor;
 }
@@ -44,7 +44,12 @@ export function renderCanvasPiano(
   const whiteW = width / whiteKeyCount;
   const blackW = whiteW * 0.6;
   const blackH = height * 0.62;
-  const railH = Math.max(3, Math.round(height * 0.025));
+  // Top rail styled to match the active keyStyle (laser/neon/flame/minimal)
+  const isNeonRail = state.keyStyle === 'neon';
+  const railH = Math.max(
+    isNeonRail ? 5 : 3,
+    Math.round(height * (isNeonRail ? 0.032 : 0.025)),
+  );
   const keyTop = y + railH;
   const keyH = height - railH;
 
@@ -77,13 +82,37 @@ export function renderCanvasPiano(
   ctx.fillStyle = '#070709';
   ctx.fillRect(x, y, width, height);
 
-  // Classic crimson felt rail
-  const railGrad = ctx.createLinearGradient(0, y, 0, keyTop);
-  railGrad.addColorStop(0, '#3d0a12');
-  railGrad.addColorStop(0.5, '#7f1d28');
-  railGrad.addColorStop(1, '#26060b');
-  ctx.fillStyle = railGrad;
-  ctx.fillRect(x, y, width, railH);
+  // Felt / laser / neon rail
+  if (state.keyStyle === 'neon') {
+    const railGrad = ctx.createLinearGradient(0, y, 0, keyTop);
+    railGrad.addColorStop(0, state.primaryColor);
+    railGrad.addColorStop(0.5, state.secondaryColor);
+    railGrad.addColorStop(1, '#121218');
+    ctx.fillStyle = railGrad;
+    ctx.fillRect(x, y, width, railH);
+  } else if (state.keyStyle === 'laser') {
+    const railGrad = ctx.createLinearGradient(0, y, 0, keyTop);
+    railGrad.addColorStop(0, state.primaryColor);
+    railGrad.addColorStop(0.45, '#ffffff');
+    railGrad.addColorStop(1, '#141418');
+    ctx.fillStyle = railGrad;
+    ctx.fillRect(x, y, width, railH);
+  } else if (state.keyStyle === 'flame') {
+    const railGrad = ctx.createLinearGradient(0, y, 0, keyTop);
+    railGrad.addColorStop(0, '#1e0d08');
+    railGrad.addColorStop(0.5, state.primaryColor);
+    railGrad.addColorStop(1, '#120806');
+    ctx.fillStyle = railGrad;
+    ctx.fillRect(x, y, width, railH);
+  } else {
+    // Classic crimson felt rail
+    const railGrad = ctx.createLinearGradient(0, y, 0, keyTop);
+    railGrad.addColorStop(0, '#3d0a12');
+    railGrad.addColorStop(0.5, '#7f1d28');
+    railGrad.addColorStop(1, '#26060b');
+    ctx.fillStyle = railGrad;
+    ctx.fillRect(x, y, width, railH);
+  }
 
   // White ivory keys
   for (const key of keys) {

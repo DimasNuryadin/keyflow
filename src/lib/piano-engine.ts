@@ -132,7 +132,7 @@ export class PianoAudioEngine {
   private playbackVoices: ActiveVoice[] = [];
   private enabled = true;
   private reverbMix = 0.28;
-  private voiceId: PianoVoiceId = 'concertGrand';
+  private voiceId: PianoVoiceId = 'salamander';
 
   private ensureContext(): {
     context: AudioContext;
@@ -195,6 +195,10 @@ export class PianoAudioEngine {
 
     if (this.context.state === 'suspended') {
       void this.context.resume();
+    }
+
+    if (this.voiceId === 'salamander') {
+      void this.sampler.load(this.context);
     }
 
     return this.dryGain && this.wetGain

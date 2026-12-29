@@ -60,7 +60,7 @@ export function useMidiPlayer() {
   const [currentTime, setCurrentTime] = useState(-LEAD_IN_SECONDS);
   const [playbackRate, setPlaybackRateState] = useState(1);
   const [reverbMix, setReverbMixState] = useState(0.28);
-  const [voiceId, setVoiceIdState] = useState<PianoVoiceId>('concertGrand');
+  const [voiceId, setVoiceIdState] = useState<PianoVoiceId>('salamander');
   const [samplerProgress, setSamplerProgress] = useState<SamplerProgress>({
     status: 'idle',
     loaded: 0,

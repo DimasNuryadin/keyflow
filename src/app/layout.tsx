@@ -67,7 +67,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Keyflow — MIDI Piano Visualizer & Learning Studio',
     description:
-      'Play any MIDI file with cinematic Fire/Electric/Frost/Nebula FX, Web MIDI, Wait Mode, and live chord detection.',
+      'Play any MIDI or MusicXML file with 9 color-customizable FX (Fire, Electric, Light, Smoke, Shadow, Aurora, Sky, Frost, Clean), Laser/Neon keys, Web MIDI, and Wait Mode.',
   },
   robots: {
     index: true,
@@ -98,7 +98,7 @@ const STRUCTURED_DATA = {
   },
   featureList: [
     'Drag-and-drop MIDI (.mid/.midi) file playback',
-    'Elemental FX themes (Fire, Electric, Frost, Nebula, Clean)',
+    '9 customizable FX themes (Fire, Electric, Light, Smoke, Shadow, Aurora, Sky, Frost, Clean) with independent color & Laser/Neon key styles',
     '6 synthesized studio piano voices',
     'Web MIDI API & QWERTY keyboard input',
     'Wait Mode, A-B Smart Loop, Auto-Tempo Ramp, and Metronome',

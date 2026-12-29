@@ -10,9 +10,15 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { createStorageStore } from '@/lib/storage-store';
-import { DEFAULT_THEME_SETTINGS, VISUAL_THEME_PRESETS } from '@/themes/presets';
+import {
+  DEFAULT_THEME_SETTINGS,
+  VISUAL_THEME_PRESETS,
+  deriveSecondaryColor,
+} from '@/themes/presets';
 import type {
   ColorModeId,
+  KeyStyleId,
+  NoteStyleId,
   ThemeSettings,
   VisualThemeId,
   VisualThemePreset,
@@ -43,11 +49,14 @@ interface ThemeContextValue {
   settings: ThemeSettings;
   activePreset: VisualThemePreset;
   activeAccentColor: string;
+  activeSecondaryColor: string;
   setThemeId: (themeId: VisualThemeId) => void;
   setColorMode: (colorMode: ColorModeId) => void;
   setCustomPrimaryColor: (hex: string) => void;
   setLeftHandColor: (hex: string) => void;
   setRightHandColor: (hex: string) => void;
+  setKeyStyle: (keyStyle: KeyStyleId) => void;
+  setNoteStyle: (noteStyle: NoteStyleId) => void;
   setFxIntensity: (value: number) => void;
   setLookaheadSeconds: (value: number) => void;
   setShowNoteLabelsOnBars: (show: boolean) => void;
@@ -60,8 +69,8 @@ interface ThemeProviderProps {
 }
 
 /**
- * Manages elemental FX theme presets, note color modes, and visualizer tuning.
- * Mirrors active accent tokens onto root CSS custom properties for smooth styling.
+ * Manages decoupled FX presets, independent custom colors, key rail styles,
+ * and note bar styles. Switching effects preserves the user's chosen color!
  */
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const settings = useSyncExternalStore(
@@ -79,23 +88,21 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   );
 
   const activePreset = VISUAL_THEME_PRESETS[settings.themeId];
-  const activeAccentColor = settings.customPrimaryColor || activePreset.primaryColor;
+  const activeAccentColor = settings.customPrimaryColor || activePreset.suggestedColor;
+  const activeSecondaryColor = deriveSecondaryColor(activeAccentColor);
 
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--kf-accent', activeAccentColor);
-    root.style.setProperty('--kf-accent-secondary', activePreset.secondaryColor);
-    root.style.setProperty('--kf-glow', activePreset.glowColor);
-    root.style.setProperty('--kf-smoke', activePreset.smokeColor);
-  }, [activeAccentColor, activePreset]);
+    root.style.setProperty('--kf-accent-secondary', activeSecondaryColor);
+  }, [activeAccentColor, activeSecondaryColor]);
 
+  // Deliberately preserve `customPrimaryColor` so users can render ANY effect in ANY color!
   const setThemeId = useCallback(
     (themeId: VisualThemeId) => {
-      const preset = VISUAL_THEME_PRESETS[themeId];
       updateSettings((prev) => ({
         ...prev,
         themeId,
-        customPrimaryColor: preset.primaryColor,
       }));
     },
     [updateSettings],
@@ -129,6 +136,20 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     [updateSettings],
   );
 
+  const setKeyStyle = useCallback(
+    (keyStyle: KeyStyleId) => {
+      updateSettings((prev) => ({ ...prev, keyStyle }));
+    },
+    [updateSettings],
+  );
+
+  const setNoteStyle = useCallback(
+    (noteStyle: NoteStyleId) => {
+      updateSettings((prev) => ({ ...prev, noteStyle }));
+    },
+    [updateSettings],
+  );
+
   const setFxIntensity = useCallback(
     (value: number) => {
       const clamped = Math.max(0.25, Math.min(1.5, value));
@@ -157,11 +178,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       settings,
       activePreset,
       activeAccentColor,
+      activeSecondaryColor,
       setThemeId,
       setColorMode,
       setCustomPrimaryColor,
       setLeftHandColor,
       setRightHandColor,
+      setKeyStyle,
+      setNoteStyle,
       setFxIntensity,
       setLookaheadSeconds,
       setShowNoteLabelsOnBars,
@@ -170,11 +194,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       settings,
       activePreset,
       activeAccentColor,
+      activeSecondaryColor,
       setThemeId,
       setColorMode,
       setCustomPrimaryColor,
       setLeftHandColor,
       setRightHandColor,
+      setKeyStyle,
+      setNoteStyle,
       setFxIntensity,
       setLookaheadSeconds,
       setShowNoteLabelsOnBars,

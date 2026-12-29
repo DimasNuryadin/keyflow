@@ -137,31 +137,63 @@ export const en: Dictionary = {
     shortcutTip: 'Space: Play/Pause · Shift: Sustain · ? Shortcuts',
   },
   themes: {
-    electric: {
-      name: 'Electric',
-      description: 'Crackling plasma line with high-voltage sparks',
-      fxTag: 'PLASMA',
-    },
     fire: {
       name: 'Fire',
-      description: 'Crimson-amber flame edge with rising embers',
+      description: 'Roaring layered flames, hot core & flying embers',
       fxTag: 'INFERNO',
+    },
+    electric: {
+      name: 'Electric',
+      description: 'Forked plasma arcs with crackling sparks',
+      fxTag: 'PLASMA',
+    },
+    light: {
+      name: 'Light',
+      description: 'Volumetric god-rays & luminous bokeh motes',
+      fxTag: 'BEAMS',
+    },
+    smoke: {
+      name: 'Smoke',
+      description: 'Billowing curling stage fog lit from below',
+      fxTag: 'VAPOR',
+    },
+    shadow: {
+      name: 'Shadow',
+      description: 'Dark-core ink wisps with glowing outer aura',
+      fxTag: 'VOID',
+    },
+    aurora: {
+      name: 'Aurora',
+      description: 'Undulating northern-light silk curtains',
+      fxTag: 'AURORA',
+    },
+    sky: {
+      name: 'Sky',
+      description: 'Dreamy twilight atmosphere & floating stars',
+      fxTag: 'SKY',
     },
     frost: {
       name: 'Frost',
-      description: 'Icy shimmer beam with crystalline shards',
+      description: 'Crystalline diamond shards & cold mist',
       fxTag: 'CRYSTAL',
-    },
-    nebula: {
-      name: 'Nebula',
-      description: 'Fluid cosmic wisps with soft stardust trails',
-      fxTag: 'AURORA',
     },
     clean: {
       name: 'Clean',
       description: 'High-contrast distraction-free practice mode',
       fxTag: 'MINIMAL',
     },
+  },
+  keyStyles: {
+    laser: 'Laser',
+    neon: 'Neon',
+    flame: 'Flame',
+    minimal: 'Minimal',
+  },
+  noteStyles: {
+    glass: 'Glass',
+    neon: 'Neon',
+    solid: 'Solid',
+    plasma: 'Plasma',
   },
   colorModes: {
     mono: 'Mono Cinematic',

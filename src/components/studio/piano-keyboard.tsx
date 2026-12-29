@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { buildPianoKeys } from '@/lib/music';
 import { buildNoteToQwertyLabelMap } from '@/lib/qwerty-map';
 import type { ActiveNoteState, InputSource, KeyLabelMode } from '@/types/midi';
+import type { KeyStyleId } from '@/types/theme';
 
 interface PianoKeyboardProps {
   startNote: number;
@@ -18,6 +19,7 @@ interface PianoKeyboardProps {
   leftHandColor: string;
   rightHandColor: string;
   colorMode: 'mono' | 'handSplit' | 'velocity';
+  keyStyle?: KeyStyleId;
   hasGlow: boolean;
   onPressNote: (note: number, velocity: number, source: InputSource) => void;
   onReleaseNote: (note: number, source: InputSource) => void;
@@ -40,6 +42,7 @@ export function PianoKeyboard({
   leftHandColor,
   rightHandColor,
   colorMode,
+  keyStyle = 'laser',
   hasGlow,
   onPressNote,
   onReleaseNote,
@@ -135,7 +138,7 @@ export function PianoKeyboard({
         aria-hidden="true"
       />
 
-      <div className="relative flex h-[146px] w-full sm:h-[152px] lg:h-[168px]">
+      <div className="relative flex h-[146px] w-full overflow-hidden sm:h-[152px] lg:h-[168px]">
         {/* White Ivory Keys */}
         {whiteKeys.map((key) => {
           const active = activeNotes.get(key.note);
@@ -157,7 +160,7 @@ export function PianoKeyboard({
               className={cn(
                 'relative flex flex-1 touch-none flex-col items-center justify-end rounded-b-[4px] border-r border-b border-black/80 pb-2 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
-                  ? 'translate-y-[2.5px] bg-gradient-to-b from-[#e4e1db] via-[#f4f1ec] to-[#d8d3c9]'
+                  ? 'translate-y-[2px]'
                   : isTarget
                     ? 'bg-gradient-to-b from-emerald-200 to-emerald-400'
                     : 'bg-gradient-to-b from-[#d8d4cc] via-[#f0ede6] to-[#dedad0] hover:from-[#e6e2da] hover:to-[#e9e5dc]',
@@ -165,9 +168,16 @@ export function PianoKeyboard({
               style={
                 active && color
                   ? {
-                      boxShadow: hasGlow
-                        ? `inset 0 22px 34px -8px ${color}, inset 0 -4px 8px rgba(0,0,0,0.18), 0 0 18px -2px ${color}99`
-                        : `inset 0 16px 20px -8px ${color}`,
+                      background:
+                        keyStyle === 'minimal'
+                          ? `linear-gradient(to bottom, ${color}55, #f4f1ec 50%, #d8d3c9)`
+                          : `linear-gradient(to bottom, #ffffff 0%, ${secondaryColor} 14%, ${color} 52%, ${color}44 82%, #e4dfd5 100%)`,
+                      boxShadow:
+                        keyStyle === 'neon'
+                          ? `inset 0 0 0 1.5px ${color}, inset 0 28px 40px -6px ${color}, 0 0 28px ${color}`
+                          : hasGlow && keyStyle !== 'minimal'
+                            ? `inset 0 0 14px ${color}aa, 0 0 26px -2px ${color}`
+                            : `inset 0 18px 22px -8px ${color}`,
                     }
                   : {
                       boxShadow:
@@ -177,9 +187,15 @@ export function PianoKeyboard({
             >
               {active && color ? (
                 <span
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[4px]"
+                  className={cn(
+                    'pointer-events-none absolute inset-x-0 top-0',
+                    keyStyle === 'neon' ? 'h-[5px]' : 'h-[4px]',
+                  )}
                   style={{
-                    background: `linear-gradient(to bottom, #ffffff, ${color})`,
+                    background:
+                      keyStyle === 'laser'
+                        ? `linear-gradient(to bottom, #ffffff, ${color})`
+                        : color,
                   }}
                   aria-hidden="true"
                 />
@@ -228,7 +244,7 @@ export function PianoKeyboard({
               className={cn(
                 'absolute top-0 z-10 flex h-[62%] -translate-x-1/2 touch-none flex-col items-center justify-end rounded-b-[4px] border-x border-b border-black pb-2 transition-[transform,box-shadow,background] duration-75 focus:outline-none',
                 active
-                  ? 'translate-y-[2.5px] bg-gradient-to-b from-[#23262d] via-[#13151a] to-[#08090b]'
+                  ? 'translate-y-[2px]'
                   : isTarget
                     ? 'border-emerald-300 bg-gradient-to-b from-emerald-500 to-emerald-700'
                     : 'bg-gradient-to-b from-[#2c2f36] via-[#14161a] to-[#050608] hover:from-[#363a42]',
@@ -236,11 +252,17 @@ export function PianoKeyboard({
               style={{
                 left: `${leftPct}%`,
                 width: `${blackKeyWidthPct}%`,
+                background:
+                  active && color
+                    ? `linear-gradient(to bottom, #ffffff 0%, ${color} 28%, #16181e 78%, #08090b 100%)`
+                    : undefined,
                 boxShadow:
                   active && color
-                    ? hasGlow
-                      ? `inset 0 8px 18px ${color}ee, inset 0 1px 0 rgba(255,255,255,0.45), 0 0 16px ${color}bb`
-                      : `inset 0 8px 14px ${color}`
+                    ? keyStyle === 'neon'
+                      ? `inset 0 0 0 1.5px ${color}, inset 0 10px 24px ${color}, 0 0 26px ${color}`
+                      : hasGlow && keyStyle !== 'minimal'
+                        ? `inset 0 8px 20px ${color}, inset 0 1px 0 rgba(255,255,255,0.6), 0 0 22px ${color}`
+                        : `inset 0 8px 14px ${color}`
                     : 'inset 0 -7px 0 rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 10px rgba(0, 0, 0, 0.78)',
               }}
             >
@@ -252,6 +274,51 @@ export function PianoKeyboard({
             </button>
           );
         })}
+
+        {/* Seamless cross-seam light spill washing over neighboring keys (eliminates flat bottom clip!) */}
+        {hasGlow && keyStyle !== 'minimal' && activeNotes.size > 0 ? (
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[78%]"
+            aria-hidden="true"
+          >
+            {whiteKeys.map((key) => {
+              const active = activeNotes.get(key.note);
+              if (!active) return null;
+              const color = getKeyAccent(key.note, active.velocity);
+              const leftPct = ((key.whiteIndex + 0.5) / whiteKeyCount) * 100;
+              return (
+                <span
+                  key={`ws-${key.note}`}
+                  className="absolute top-0 h-full -translate-x-1/2"
+                  style={{
+                    left: `${leftPct}%`,
+                    width: `${(4.2 / Math.max(1, whiteKeyCount)) * 100}%`,
+                    background: `radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.65) 0%, ${color}aa 22%, ${color}33 52%, transparent 78%)`,
+                    mixBlendMode: 'screen',
+                  }}
+                />
+              );
+            })}
+            {blackKeys.map((key) => {
+              const active = activeNotes.get(key.note);
+              if (!active) return null;
+              const color = getKeyAccent(key.note, active.velocity);
+              const leftPct = ((key.whiteIndex + 1) / whiteKeyCount) * 100;
+              return (
+                <span
+                  key={`bs-${key.note}`}
+                  className="absolute top-0 h-[85%] -translate-x-1/2"
+                  style={{
+                    left: `${leftPct}%`,
+                    width: `${(3.8 / Math.max(1, whiteKeyCount)) * 100}%`,
+                    background: `radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.72) 0%, ${color}aa 24%, ${color}2e 55%, transparent 78%)`,
+                    mixBlendMode: 'screen',
+                  }}
+                />
+              );
+            })}
+          </div>
+        ) : null}
       </div>
     </div>
   );
